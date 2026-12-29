@@ -12,6 +12,7 @@
    DESIGN TOKEN IMPORTS
    ========================= */
 @import '../styles/design-tokens/colors.css';
+@import '../styles/design-tokens/domain-tokens.css';
 @import '../styles/design-tokens/typography-layout.css';
 @import '../styles/design-tokens/borders-shadows.css';
 @import '../styles/design-tokens/components.css';

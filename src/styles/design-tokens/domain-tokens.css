@@ -1,0 +1,160 @@
+/* =================================================================
+   TUMIOPARBE DESIGN SYSTEM - MODULAR SEMANTIC DOMAIN TOKENS
+   Maps every feature domain to base brand tokens in colors.css so
+   re-theming any module requires editing only this file.
+   ================================================================= */
+
+:root {
+  /* Courses Domain (Sky Blue theme) */
+  --course-accent: hsl(var(--ui-sky-600));
+  --course-accent-strong: hsl(var(--ui-sky-700));
+  --course-surface: hsl(var(--ui-sky-50));
+  --course-surface-hover: hsl(var(--ui-sky-100));
+  --course-border: hsl(var(--ui-sky-200));
+  --course-badge-bg: hsl(var(--ui-sky-100));
+  --course-badge-text: hsl(var(--ui-sky-800));
+
+  /* Live Classroom Domain (Emerald + Amber pre-start) */
+  --classroom-live-accent: hsl(var(--ui-emerald-600));
+  --classroom-live-surface: hsl(var(--ui-emerald-50));
+  --classroom-live-border: hsl(var(--ui-emerald-300));
+  --classroom-live-glow: 0 0 0 3px hsla(var(--ui-emerald-400) / 0.28), 0 10px 28px -8px hsla(var(--ui-emerald-500) / 0.35);
+  --classroom-starting-accent: hsl(var(--ui-amber-600));
+  --classroom-starting-surface: hsl(var(--ui-amber-50));
+  --classroom-starting-border: hsl(var(--ui-amber-300));
+
+  /* Resources & Interactive Audio Player Domain (Lavender + Bubblegum) */
+  --resource-accent: hsl(var(--ui-lavender-600));
+  --resource-surface: hsl(var(--ui-lavender-50));
+  --resource-border: hsl(var(--ui-lavender-200));
+  --player-surface: hsl(var(--neutral-50));
+  --player-track-bg: hsl(var(--neutral-200));
+  --player-progress-fill: hsl(var(--brand-bubblegum-500));
+  --player-loop-accent: hsl(var(--ui-lavender-500));
+
+  /* Payments & Receipts Domain (Marine Blue + Emerald) */
+  --payment-accent: hsl(var(--ui-marine-600));
+  --payment-surface: hsl(var(--ui-marine-50));
+  --payment-border: hsl(var(--ui-marine-200));
+  --payment-success-bg: hsl(var(--ui-emerald-100));
+  --payment-success-text: hsl(var(--ui-emerald-800));
+  --payment-due-bg: hsl(var(--brand-red-100));
+  --payment-due-text: hsl(var(--brand-red-700));
+
+  /* Emergency 1-Day Access Domain (Amber) */
+  --emergency-accent: hsl(var(--ui-amber-600));
+  --emergency-surface: hsl(var(--ui-amber-50));
+  --emergency-border: hsl(var(--ui-amber-300));
+  --emergency-text: hsl(var(--ui-amber-900));
+
+  /* Non-Course Memberships Domain (Tangerine) */
+  --membership-accent: hsl(var(--ui-tangerine-600));
+  --membership-surface: hsl(var(--ui-tangerine-50));
+  --membership-border: hsl(var(--ui-tangerine-200));
+
+  /* Events, Forms & Ticketing Domain (Sunny + Bubblegum) */
+  --event-accent: hsl(var(--brand-bubblegum-600));
+  --event-surface: hsl(var(--ui-sunny-50));
+  --event-border: hsl(var(--ui-sunny-300));
+  --ticket-stub-bg: hsl(var(--brand-bubblegum-50));
+
+  /* Attendance Statuses */
+  --attendance-present-bg: hsl(var(--ui-emerald-100));
+  --attendance-present-text: hsl(var(--ui-emerald-800));
+  --attendance-late-bg: hsl(var(--ui-amber-100));
+  --attendance-late-text: hsl(var(--ui-amber-800));
+  --attendance-absent-bg: hsl(var(--brand-red-100));
+  --attendance-absent-text: hsl(var(--brand-red-700));
+  --attendance-excused-bg: hsl(var(--ui-sky-100));
+  --attendance-excused-text: hsl(var(--ui-sky-800));
+
+  /* Teacher Portal Domain (Lime / Marine) */
+  --teacher-accent: hsl(var(--ui-marine-600));
+  --teacher-surface: hsl(var(--ui-marine-50));
+  --teacher-border: hsl(var(--ui-marine-200));
+}
+
+.dark {
+  /* Courses */
+  --course-accent: hsl(var(--ui-sky-400));
+  --course-accent-strong: hsl(var(--ui-sky-300));
+  --course-surface: hsla(var(--ui-sky-900) / 0.35);
+  --course-surface-hover: hsla(var(--ui-sky-900) / 0.55);
+  --course-border: hsl(var(--ui-sky-800));
+  --course-badge-bg: hsla(var(--ui-sky-900) / 0.65);
+  --course-badge-text: hsl(var(--ui-sky-200));
+
+  /* Live Classroom */
+  --classroom-live-accent: hsl(var(--ui-emerald-400));
+  --classroom-live-surface: hsla(var(--ui-emerald-900) / 0.35);
+  --classroom-live-border: hsl(var(--ui-emerald-700));
+  --classroom-live-glow: 0 0 0 2px hsla(var(--ui-emerald-400) / 0.38), 0 12px 32px -8px hsla(var(--ui-emerald-500) / 0.45);
+  --classroom-starting-accent: hsl(var(--ui-amber-400));
+  --classroom-starting-surface: hsla(var(--ui-amber-900) / 0.35);
+  --classroom-starting-border: hsl(var(--ui-amber-700));
+
+  /* Resources & Player */
+  --resource-accent: hsl(var(--ui-lavender-400));
+  --resource-surface: hsla(var(--ui-lavender-900) / 0.35);
+  --resource-border: hsl(var(--ui-lavender-800));
+  --player-surface: hsl(var(--neutral-850));
+  --player-track-bg: hsl(var(--neutral-700));
+  --player-progress-fill: hsl(var(--brand-bubblegum-400));
+  --player-loop-accent: hsl(var(--ui-lavender-400));
+
+  /* Payments */
+  --payment-accent: hsl(var(--ui-marine-400));
+  --payment-surface: hsla(var(--ui-marine-900) / 0.35);
+  --payment-border: hsl(var(--ui-marine-800));
+  --payment-success-bg: hsla(var(--ui-emerald-900) / 0.6);
+  --payment-success-text: hsl(var(--ui-emerald-200));
+  --payment-due-bg: hsla(var(--brand-red-900) / 0.6);
+  --payment-due-text: hsl(var(--brand-red-200));
+
+  /* Emergency */
+  --emergency-accent: hsl(var(--ui-amber-400));
+  --emergency-surface: hsla(var(--ui-amber-900) / 0.35);
+  --emergency-border: hsl(var(--ui-amber-700));
+  --emergency-text: hsl(var(--ui-amber-200));
+
+  /* Memberships */
+  --membership-accent: hsl(var(--ui-tangerine-400));
+  --membership-surface: hsla(var(--ui-tangerine-900) / 0.35);
+  --membership-border: hsl(var(--ui-tangerine-800));
+
+  /* Events & Tickets */
+  --event-accent: hsl(var(--brand-bubblegum-400));
+  --event-surface: hsla(var(--ui-sunny-900) / 0.28);
+  --event-border: hsl(var(--ui-sunny-800));
+  --ticket-stub-bg: hsla(var(--brand-bubblegum-900) / 0.35);
+
+  /* Attendance */
+  --attendance-present-bg: hsla(var(--ui-emerald-900) / 0.6);
+  --attendance-present-text: hsl(var(--ui-emerald-200));
+  --attendance-late-bg: hsla(var(--ui-amber-900) / 0.6);
+  --attendance-late-text: hsl(var(--ui-amber-200));
+  --attendance-absent-bg: hsla(var(--brand-red-900) / 0.6);
+  --attendance-absent-text: hsl(var(--brand-red-200));
+  --attendance-excused-bg: hsla(var(--ui-sky-900) / 0.6);
+  --attendance-excused-text: hsl(var(--ui-sky-200));
+
+  /* Teacher Portal */
+  --teacher-accent: hsl(var(--ui-marine-400));
+  --teacher-surface: hsla(var(--ui-marine-900) / 0.35);
+  --teacher-border: hsl(var(--ui-marine-800));
+}
+
+@keyframes classroom-live-pulse {
+  0%, 100% {
+    box-shadow: var(--classroom-live-glow);
+  }
+  50% {
+    box-shadow: 0 0 0 5px hsla(var(--ui-emerald-400) / 0.36), 0 12px 32px -6px hsla(var(--ui-emerald-500) / 0.45);
+  }
+}
+
+.classroom-live-card {
+  border-color: var(--classroom-live-border);
+  box-shadow: var(--classroom-live-glow);
+  animation: classroom-live-pulse 3s ease-in-out infinite;
+}
