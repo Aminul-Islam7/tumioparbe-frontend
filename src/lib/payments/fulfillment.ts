@@ -4,6 +4,7 @@ import { db } from '@/db';
 import {
   accessGrants,
   enrollments,
+  eventTickets,
   formSubmissions,
   membershipSubscriptions,
   paymentEvents,
@@ -278,15 +279,28 @@ export async function fulfillPayment(
     const submissionId = String(payload.submissionId || '');
     const isTicketed = Boolean(payload.isTicketed);
     if (submissionId) {
+      const formId = String(payload.formId || '');
       const ticketCode = isTicketed ? generateTicketCode() : null;
       await db
         .update(formSubmissions)
         .set({
           status: 'confirmed',
           paymentId: payment.id,
-          ...(ticketCode ? { ticketCode } : {}),
         })
         .where(eq(formSubmissions.id, submissionId));
+      if (ticketCode && formId) {
+        await db
+          .insert(eventTickets)
+          .values({
+            submissionId,
+            formId,
+            ticketCode,
+            attendeeName: payment.payerName,
+            attendeePhone: payment.payerPhone,
+            attendeeEmail: payment.payerEmail,
+          })
+          .onConflictDoNothing();
+      }
 
       if (payment.payerEmail && ticketCode) {
         const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://tumioparbe.com';
