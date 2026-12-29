@@ -1,0 +1,193 @@
+import { NextResponse } from 'next/server';
+import { and, desc, eq, inArray } from 'drizzle-orm';
+import { z } from 'zod';
+import { db } from '@/db';
+import {
+  enrollments,
+  resourceAttachments,
+  resourceGrants,
+  resourceStudentSnapshots,
+  resources,
+} from '@/db/schema';
+import { requireTeacher } from '@/lib/auth/rbac';
+import { deleteR2Object } from '@/lib/storage/r2';
+import { apiError, handleRouteError } from '@/lib/api/errors';
+
+const createResourceSchema = z.object({
+  courseId: z.string().uuid(),
+  title: z.string().trim().min(2).max(200),
+  description: z.string().trim().max(2000).optional().or(z.literal('')),
+  allowDownload: z.boolean().optional().default(false),
+  enrollmentScopeMode: z.enum(['dynamic_all', 'snapshot_current']).default('dynamic_all'),
+  targetType: z.enum(['course', 'batch', 'student']),
+  batchIds: z.array(z.string().uuid()).optional(),
+  studentIds: z.array(z.string().uuid()).optional(),
+  attachments: z.array(
+    z.object({
+      mediaType: z.enum(['audio', 'video', 'image', 'pdf', 'file', 'external_link']),
+      fileName: z.string().trim().min(1),
+      mimeType: z.string().optional(),
+      fileSizeBytes: z.number().optional(),
+      r2Key: z.string().optional(),
+      externalUrl: z.string().url().optional(),
+      durationSeconds: z.number().int().optional(),
+    })
+  ),
+});
+
+export async function GET(req: Request) {
+  const guard = await requireTeacher();
+  if (!guard.ok) return guard.response;
+
+  const url = new URL(req.url);
+  const courseId = url.searchParams.get('courseId');
+
+  const list = courseId
+    ? await db
+        .select()
+        .from(resources)
+        .where(eq(resources.courseId, courseId))
+        .orderBy(desc(resources.publishedAt))
+        .limit(100)
+    : await db.select().from(resources).orderBy(desc(resources.publishedAt)).limit(100);
+
+  if (list.length === 0) return NextResponse.json({ resources: [] });
+
+  const ids = list.map((r) => r.id);
+  const [atts, grants] = await Promise.all([
+    db.select().from(resourceAttachments).where(inArray(resourceAttachments.resourceId, ids)),
+    db.select().from(resourceGrants).where(inArray(resourceGrants.resourceId, ids)),
+  ]);
+
+  return NextResponse.json({
+    resources: list.map((r) => ({
+      ...r,
+      attachments: atts.filter((a) => a.resourceId === r.id),
+      grants: grants.filter((g) => g.resourceId === r.id && !g.isRevoked),
+    })),
+  });
+}
+
+export async function POST(req: Request) {
+  const guard = await requireTeacher();
+  if (!guard.ok) return guard.response;
+
+  try {
+    const body = await req.json();
+    const data = createResourceSchema.parse(body);
+
+    const [created] = await db
+      .insert(resources)
+      .values({
+        courseId: data.courseId,
+        title: data.title,
+        description: data.description || null,
+        allowDownload: data.allowDownload,
+        enrollmentScopeMode: data.enrollmentScopeMode,
+        createdByUserId: guard.session.user.id,
+      })
+      .returning();
+
+    if (data.attachments.length > 0) {
+      await db.insert(resourceAttachments).values(
+        data.attachments.map((a, idx) => ({
+          resourceId: created.id,
+          mediaType: a.mediaType,
+          fileName: a.fileName,
+          mimeType: a.mimeType || null,
+          fileSizeBytes: a.fileSizeBytes ?? null,
+          r2Key: a.r2Key || null,
+          externalUrl: a.externalUrl || null,
+          durationSeconds: a.durationSeconds ?? null,
+          sortOrder: idx,
+        }))
+      );
+    }
+
+    // Create target grants
+    const snapshotStudentIds = new Set<string>();
+
+    if (data.targetType === 'course') {
+      await db.insert(resourceGrants).values({
+        resourceId: created.id,
+        targetType: 'course',
+        courseId: data.courseId,
+        grantedByUserId: guard.session.user.id,
+      });
+
+      if (data.enrollmentScopeMode === 'snapshot_current') {
+        const enrolled = await db
+          .select({ studentId: enrollments.studentId })
+          .from(enrollments)
+          .where(and(eq(enrollments.courseId, data.courseId), eq(enrollments.isActive, true)));
+        enrolled.forEach((e) => snapshotStudentIds.add(e.studentId));
+      }
+    } else if (data.targetType === 'batch' && data.batchIds?.length) {
+      await db.insert(resourceGrants).values(
+        data.batchIds.map((bId) => ({
+          resourceId: created.id,
+          targetType: 'batch' as const,
+          batchId: bId,
+          grantedByUserId: guard.session.user.id,
+        }))
+      );
+
+      if (data.enrollmentScopeMode === 'snapshot_current') {
+        const enrolled = await db
+          .select({ studentId: enrollments.studentId })
+          .from(enrollments)
+          .where(
+            and(inArray(enrollments.batchId, data.batchIds), eq(enrollments.isActive, true))
+          );
+        enrolled.forEach((e) => snapshotStudentIds.add(e.studentId));
+      }
+    } else if (data.targetType === 'student' && data.studentIds?.length) {
+      await db.insert(resourceGrants).values(
+        data.studentIds.map((sId) => ({
+          resourceId: created.id,
+          targetType: 'student' as const,
+          studentId: sId,
+          grantedByUserId: guard.session.user.id,
+        }))
+      );
+      data.studentIds.forEach((sId) => snapshotStudentIds.add(sId));
+    }
+
+    if (data.enrollmentScopeMode === 'snapshot_current' && snapshotStudentIds.size > 0) {
+      await db
+        .insert(resourceStudentSnapshots)
+        .values(
+          Array.from(snapshotStudentIds).map((studentId) => ({
+            resourceId: created.id,
+            studentId,
+          }))
+        )
+        .onConflictDoNothing();
+    }
+
+    return NextResponse.json({ resource: created }, { status: 201 });
+  } catch (err) {
+    return handleRouteError(err, 'Could not publish resource.');
+  }
+}
+
+export async function DELETE(req: Request) {
+  const guard = await requireTeacher();
+  if (!guard.ok) return guard.response;
+
+  const url = new URL(req.url);
+  const id = url.searchParams.get('id');
+  if (!id) return apiError('Resource ID required.', 400);
+
+  const atts = await db
+    .select({ r2Key: resourceAttachments.r2Key })
+    .from(resourceAttachments)
+    .where(eq(resourceAttachments.resourceId, id));
+
+  for (const a of atts) {
+    if (a.r2Key) await deleteR2Object(a.r2Key).catch(() => {});
+  }
+
+  await db.delete(resources).where(eq(resources.id, id));
+  return NextResponse.json({ success: true });
+}
