@@ -1,359 +1,295 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/hooks/useAuth';
-
-import { paymentApi, userApi, enrollmentApi, courseApi } from '@/lib/api';
-import { Invoice, Student, Enrollment, Course } from '@/types';
-import { Button } from '@/components/ui/button';
 import {
-    CreditCard,
-    User,
-    Users,
-    BookOpen,
-    AlertCircle,
-    CheckCircle,
-    Loader2,
-    UserPlus,
-    GraduationCap,
-    UserCircle,
-    Sparkles,
+  ArrowRight,
+  BookOpen,
+  Clock,
+  CreditCard,
+  Lock,
+  Sparkles,
+  Users,
+  Video,
+  Receipt,
+  Award,
 } from 'lucide-react';
+import { toast } from 'sonner';
+import { useAuth } from '@/hooks/use-auth';
+import { useI18n } from '@/i18n/provider';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { CardSkeleton } from '@/components/ui/skeleton';
+import { LiveClassBadge } from '@/components/classroom/live-class-badge';
+import { EmergencyAccessModal } from '@/components/dashboard/emergency-access-modal';
+import { cn } from '@/lib/utils';
+
+interface EnrollmentCardData {
+  id: string;
+  student: { id: string; name: string; isSelf: boolean };
+  course: { id: string; slug: string; name: string; nameBn: string | null };
+  batch: { id: string; name: string; timingDisplay: string };
+  accessState: {
+    hasAccess: boolean;
+    paidActive: boolean;
+    emergencyActive: boolean;
+    remainingDays: number;
+    remainingHours: number;
+    canUseEmergency: boolean;
+  };
+}
+
+interface LiveSession {
+  sessionId: string;
+  status: 'scheduled' | 'starting' | 'live' | 'ended' | 'cancelled';
+  effectiveStartAt: string;
+  meetUrl: string | null;
+}
 
 export default function DashboardPage() {
-    const { user } = useAuth(true);
-    const router = useRouter();
+  const { t, locale } = useI18n();
+  const { user } = useAuth();
+  const [enrollments, setEnrollments] = useState<EnrollmentCardData[]>([]);
+  const [liveByBatch, setLiveByBatch] = useState<Record<string, LiveSession | null>>({});
+  const [loading, setLoading] = useState(true);
+  const [joiningId, setJoiningId] = useState<string | null>(null);
+  const [emergencyEnrollmentId, setEmergencyEnrollmentId] = useState<string | null>(null);
 
+  const loadEnrollments = useCallback(async () => {
+    try {
+      const res = await fetch('/api/enrollments');
+      const data = await res.json();
+      setEnrollments(data.enrollments ?? []);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-    const [loading, setLoading] = useState(true);
-    const [pendingInvoices, setPendingInvoices] = useState<Invoice[]>([]);
-    const [students, setStudents] = useState<Student[]>([]);
-    const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
-    const [courses, setCourses] = useState<Course[]>([]);
+  useEffect(() => {
+    void loadEnrollments();
+  }, [loadEnrollments]);
 
-    const hasFetched = useRef(false);
+  // Poll live status every 20s for real-time glowing classroom cards without page reload
+  useEffect(() => {
+    const activeBatchIds = Array.from(
+      new Set(enrollments.filter((e) => e.accessState.hasAccess).map((e) => e.batch.id))
+    );
+    if (activeBatchIds.length === 0) return;
 
-    // Fetch dashboard data
-    const fetchDashboardData = async () => {
-        try {
-            setLoading(true);
-
-            const [invoicesRes, studentsRes, enrollmentsRes, coursesRes] = await Promise.all([
-                paymentApi.getPendingInvoices(),
-                userApi.getStudents(),
-                enrollmentApi.getEnrollments(),
-                courseApi.getCourses(),
-            ]);
-
-            // Parse responses
-            const invoices = Array.isArray(invoicesRes.data)
-                ? invoicesRes.data
-                : invoicesRes.data?.results || [];
-
-            const studentsData = Array.isArray(studentsRes.data)
-                ? studentsRes.data
-                : studentsRes.data?.results || [];
-
-            const enrollmentsData = Array.isArray(enrollmentsRes.data)
-                ? enrollmentsRes.data
-                : enrollmentsRes.data?.results || [];
-
-            const coursesData = Array.isArray(coursesRes.data)
-                ? coursesRes.data
-                : coursesRes.data?.results || [];
-
-            setPendingInvoices(invoices);
-            setStudents(studentsData);
-            setEnrollments(enrollmentsData);
-            setCourses(coursesData);
-        } catch (error) {
-            console.error('Failed to load dashboard data:', error);
-        } finally {
-            setLoading(false);
+    const poll = async () => {
+      try {
+        const res = await fetch(
+          `/api/classroom/live-status?batchIds=${encodeURIComponent(activeBatchIds.join(','))}`
+        );
+        if (res.ok) {
+          const data = await res.json();
+          setLiveByBatch(data.sessions ?? {});
         }
+      } catch {
+        // silent retry on next interval
+      }
     };
 
-    useEffect(() => {
-        if (!hasFetched.current) {
-            hasFetched.current = true;
-            fetchDashboardData();
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    void poll();
+    const id = setInterval(poll, 20_000);
+    return () => clearInterval(id);
+  }, [enrollments]);
 
-    // Calculate total due
-    const totalDue = pendingInvoices.reduce(
-        (sum, inv) => sum + parseFloat(String(inv.amount)),
-        0
-    );
-
-    // Get active enrollments
-    const activeEnrollments = enrollments.filter((e) => e.is_active);
-
-    if (loading) {
-        return (
-            <div className="flex flex-col items-center justify-center min-h-[400px]">
-                <div className="relative">
-                    <div className="w-16 h-16 rounded-full bg-primary-100 dark:bg-primary-900/30 animate-pulse" />
-                    <Loader2 className="h-8 w-8 animate-spin text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
-                </div>
-                <p className="text-body-muted mt-4">Loading your dashboard...</p>
-            </div>
-        );
+  const handleJoinLive = async (enrollmentId: string, sessionId: string) => {
+    setJoiningId(enrollmentId);
+    try {
+      const res = await fetch(`/api/classroom/sessions/${sessionId}/join`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enrollmentId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || t.common.errorGeneric);
+        return;
+      }
+      if (data.meetUrl) {
+        window.open(data.meetUrl, '_blank', 'noopener,noreferrer');
+      }
+    } finally {
+      setJoiningId(null);
     }
+  };
 
-    return (
-        <div className="space-y-6">
-            {/* Welcome Section */}
-            <div className="flex items-center gap-3 sm:gap-4">
-                <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-br from-primary to-lavender flex items-center justify-center shadow-bubblegum shrink-0">
-                    <Sparkles className="h-6 w-6 sm:h-7 sm:w-7 text-white" />
-                </div>
-                <div>
-                    <h1 className="text-2xl font-bold text-heading">
-                        Welcome back, {user?.name}!
-                    </h1>
-                    <p className="text-body-muted">Here&apos;s what&apos;s happening today</p>
-                </div>
-            </div>
-
-            {/* Dashboard Cards Grid */}
-            <div className="grid gap-4 sm:gap-6 grid-cols-1 md:grid-cols-2">
-                {/* Total Due Card - Tangerine themed */}
-                <div className="bg-card-achievements-bg border-2 border-card-achievements-border rounded-card p-4 sm:p-6 hover:shadow-tangerine transition-all duration-normal group min-w-0">
-                    <div className="flex items-center gap-3 sm:gap-4 mb-4 sm:mb-5">
-                        <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-tangerine-200 dark:bg-tangerine-800/50 flex items-center justify-center group-hover:scale-110 transition-transform shrink-0">
-                            <CreditCard className="h-6 w-6 sm:h-7 sm:w-7 text-tangerine-600 dark:text-tangerine-400" />
-                        </div>
-                        <div>
-                            <h3 className="text-2xl sm:text-3xl font-bold text-heading">
-                                ৳{Math.round(totalDue).toLocaleString()}
-                            </h3>
-                            <p className="text-sm text-body-muted">Total Due</p>
-                        </div>
-                    </div>
-
-                    {pendingInvoices.length > 0 ? (
-                        <div className="mb-5 p-4 rounded-xl bg-amber-50 dark:bg-amber-800/30 border border-amber-300 dark:border-amber-700">
-                            <div className="flex items-center gap-2 mb-1">
-                                <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-                                <span className="font-semibold text-amber-800 dark:text-amber-200">
-                                    {pendingInvoices.length} Pending Payment
-                                    {pendingInvoices.length !== 1 ? 's' : ''}
-                                </span>
-                            </div>
-                            <p className="text-sm text-amber-700 dark:text-amber-300">
-                                Please pay your invoices to continue your child's enrollment
-                            </p>
-                        </div>
-                    ) : (
-                        <div className="mb-5 p-4 rounded-xl bg-emerald-100/40 dark:bg-emerald-900/20 border border-emerald-300 dark:border-emerald-700">
-                            <div className="flex items-center gap-2 mb-1">
-                                <CheckCircle className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                                <span className="font-semibold text-emerald-800 dark:text-emerald-200">
-                                    All Payments Clear!
-                                </span>
-                            </div>
-                            <p className="text-sm text-emerald-700 dark:text-emerald-300">
-                                You have no pending payments
-                            </p>
-                        </div>
-                    )}
-
-                    <Link href="/dashboard/payments" className="block">
-                        <Button variant="tangerine" className="w-full" size="lg">
-                            <CreditCard className="mr-2 h-4 w-4" />
-                            {pendingInvoices.length > 0 ? 'Pay Now' : 'View Payments'}
-                        </Button>
-                    </Link>
-                </div>
-
-                {/* My Children Card - Lavender themed (matches sidebar) */}
-                <div className="bg-card-assignments-bg border-2 border-card-assignments-border rounded-card p-4 sm:p-6 hover:shadow-lavender transition-all duration-normal group min-w-0">
-                    <div className="flex items-center gap-3 sm:gap-4 mb-4 sm:mb-5">
-                        <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-lavender-200 dark:bg-lavender-800/50 flex items-center justify-center group-hover:scale-110 transition-transform shrink-0">
-                            <Users className="h-6 w-6 sm:h-7 sm:w-7 text-lavender-600 dark:text-lavender-400" />
-                        </div>
-                        <div>
-                            <h3 className="text-2xl sm:text-3xl font-bold text-heading">{students.length}</h3>
-                            <p className="text-sm text-body-muted">
-                                {students.length === 1 ? 'Child' : 'Children'}
-                            </p>
-                        </div>
-                    </div>
-
-                    {students.length > 0 ? (
-                        <div className="mb-5 p-4 rounded-xl bg-lavender-50 dark:bg-lavender-800/40">
-                            <div className="space-y-2">
-                                {students.slice(0, 4).map((student) => (
-                                    <div key={student.id} className="flex items-center gap-3">
-                                        <div className="h-7 w-7 rounded-full bg-lavender-200 dark:bg-lavender-700/50 flex items-center justify-center flex-shrink-0">
-                                            <User className="h-4 w-4 text-lavender-600 dark:text-lavender-400" />
-                                        </div>
-                                        <p className="font-medium text-sm text-heading truncate">
-                                            {student.name}
-                                        </p>
-                                    </div>
-                                ))}
-                                {students.length > 4 && (
-                                    <p className="text-sm text-lavender-600 dark:text-lavender-400 text-center pt-1">
-                                        +{students.length - 4} more
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="mb-5 p-4 rounded-xl bg-lavender-50 dark:bg-lavender-800/40">
-                            <p className="text-sm text-body-muted text-center">
-                                No children added yet
-                            </p>
-                        </div>
-                    )}
-
-                    <Link href="/dashboard/students" className="block">
-                        <Button variant="lavender" className="w-full" size="lg">
-                            <UserPlus className="mr-2 h-4 w-4" />
-                            {students.length > 0 ? 'Manage Children' : 'Add a Child'}
-                        </Button>
-                    </Link>
-                </div>
-
-                {/* Enrolled Courses Card - Sky Blue themed (matches sidebar) */}
-                <div className="bg-card-courses-bg border-2 border-card-courses-border rounded-card p-4 sm:p-6 hover:shadow-sky transition-all duration-normal group min-w-0">
-                    <div className="flex items-center gap-3 sm:gap-4 mb-4 sm:mb-5">
-                        <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-secondary-200 dark:bg-secondary-800/50 flex items-center justify-center group-hover:scale-110 transition-transform shrink-0">
-                            <BookOpen className="h-6 w-6 sm:h-7 sm:w-7 text-secondary-600 dark:text-secondary-400" />
-                        </div>
-                        <div>
-                            <h3 className="text-2xl sm:text-3xl font-bold text-heading">
-                                {activeEnrollments.length > 0
-                                    ? Array.from(
-                                          new Set(
-                                              activeEnrollments
-                                                  .map((e) => {
-                                                      const course = courses.find((c) =>
-                                                          c.batches.some((b) => b.id === e.batch)
-                                                      );
-                                                      return course?.id;
-                                                  })
-                                                  .filter((id) => id !== undefined)
-                                          )
-                                      ).length
-                                    : 0}
-                            </h3>
-                            <p className="text-sm text-body-muted">Enrolled Courses</p>
-                        </div>
-                    </div>
-
-                    {activeEnrollments.length > 0 ? (
-                        <div className="mb-5 space-y-2 max-h-[180px] overflow-y-auto scrollbar-thin">
-                            {(() => {
-                                // Group enrollments by course
-                                const courseGroups = new Map<number, typeof activeEnrollments>();
-                                activeEnrollments.forEach((enrollment) => {
-                                    const course = courses.find((c) =>
-                                        c.batches.some((b) => b.id === enrollment.batch)
-                                    );
-                                    if (course) {
-                                        if (!courseGroups.has(course.id)) {
-                                            courseGroups.set(course.id, []);
-                                        }
-                                        courseGroups.get(course.id)!.push(enrollment);
-                                    }
-                                });
-
-                                return Array.from(courseGroups.entries())
-                                    .slice(0, 3)
-                                    .map(([courseId, courseEnrollments]) => {
-                                        const course = courses.find((c) => c.id === courseId);
-                                        if (!course) return null;
-
-                                        return (
-                                            <div
-                                                key={courseId}
-                                                className="p-3 rounded-xl bg-secondary-50 dark:bg-secondary-800/40"
-                                            >
-                                                <div className="flex items-center gap-2 mb-1">
-                                                    <GraduationCap className="h-4 w-4 text-secondary-600 dark:text-secondary-400 flex-shrink-0" />
-                                                    <p className="font-semibold text-sm text-secondary-800 dark:text-secondary-200 truncate">
-                                                        {course.name}
-                                                    </p>
-                                                </div>
-                                                <p className="text-xs text-secondary-600 dark:text-secondary-400 ml-6">
-                                                    {courseEnrollments.length} child
-                                                    {courseEnrollments.length !== 1 ? 'ren' : ''}{' '}
-                                                    enrolled
-                                                </p>
-                                            </div>
-                                        );
-                                    });
-                            })()}
-                        </div>
-                    ) : (
-                        <div className="mb-5 p-4 rounded-xl bg-secondary-50 dark:bg-secondary-800/40">
-                            <p className="text-sm text-body-muted text-center">
-                                No active enrollments yet
-                            </p>
-                        </div>
-                    )}
-
-                    <Link href="/dashboard/courses" className="block">
-                        <Button variant="secondary" className="w-full" size="lg">
-                            <BookOpen className="mr-2 h-4 w-4" />
-                            Browse Courses
-                        </Button>
-                    </Link>
-                </div>
-
-                {/* Profile Card - Primary themed */}
-                <div className="bg-card-profile-bg border-2 border-card-profile-border rounded-card p-4 sm:p-6 hover:shadow-bubblegum transition-all duration-normal group min-w-0">
-                    <div className="flex items-center gap-3 sm:gap-4 mb-4 sm:mb-5">
-                        <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-primary-200 dark:bg-primary-800/50 flex items-center justify-center group-hover:scale-110 transition-transform shrink-0">
-                            <UserCircle className="h-6 w-6 sm:h-7 sm:w-7 text-primary-600 dark:text-primary-400" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                            <h3 className="text-xl font-bold text-heading truncate">
-                                {user?.name}
-                            </h3>
-                            <p className="text-sm text-body-muted">Your Profile</p>
-                        </div>
-                    </div>
-
-                    <div className="mb-5 p-4 rounded-xl bg-primary-50 dark:bg-primary-800/30 space-y-3">
-                        {user?.email && (
-                            <div className="flex items-center gap-2 text-sm">
-                                <span className="text-body-muted">Email:</span>
-                                <span className="font-medium text-heading truncate">
-                                    {user.email}
-                                </span>
-                            </div>
-                        )}
-                        <div className="flex items-center gap-2 text-sm">
-                            <span className="text-body-muted">Phone:</span>
-                            <span className="font-medium text-heading">
-                                {user?.phone || 'Not set'}
-                            </span>
-                        </div>
-                        {user?.facebook_profile && (
-                            <div className="flex items-center gap-2 text-sm">
-                                <span className="text-body-muted">Facebook:</span>
-                                <span className="font-medium text-heading truncate">
-                                    {user.facebook_profile}
-                                </span>
-                            </div>
-                        )}
-                    </div>
-
-                    <Link href="/dashboard/profile" className="block">
-                        <Button className="w-full" size="lg">
-                            <UserCircle className="mr-2 h-4 w-4" />
-                            Edit Profile
-                        </Button>
-                    </Link>
-                </div>
-            </div>
+  return (
+    <div className="container mx-auto max-w-7xl px-4 py-8 space-y-8">
+      {/* Header + Quick Nav Pills */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">
+            {t.dashboard.welcome}
+            {user ? `, ${user.name}` : ''}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t.dashboard.yourClassrooms}</p>
         </div>
-    );
+
+        <div className="flex flex-wrap gap-2">
+          <Link href="/dashboard/courses">
+            <Button variant="outline" size="sm">
+              <BookOpen className="mr-1.5 h-4 w-4" /> {t.nav.courses}
+            </Button>
+          </Link>
+          <Link href="/dashboard/students">
+            <Button variant="outline" size="sm">
+              <Users className="mr-1.5 h-4 w-4" /> {t.nav.students}
+            </Button>
+          </Link>
+          <Link href="/dashboard/payments">
+            <Button variant="outline" size="sm">
+              <Receipt className="mr-1.5 h-4 w-4" /> {t.nav.payments}
+            </Button>
+          </Link>
+          <Link href="/dashboard/memberships">
+            <Button variant="outline" size="sm">
+              <Award className="mr-1.5 h-4 w-4" /> {t.nav.memberships}
+            </Button>
+          </Link>
+        </div>
+      </div>
+
+      {/* Classroom Cards */}
+      {loading ? (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
+      ) : enrollments.length === 0 ? (
+        <Card className="p-10 text-center space-y-4">
+          <p className="text-muted-foreground">{t.dashboard.noEnrollments}</p>
+          <Link href="/dashboard/courses">
+            <Button>
+              <Sparkles className="mr-1.5 h-4 w-4" /> {t.dashboard.browseCourses}
+            </Button>
+          </Link>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {enrollments.map((enr) => {
+            const live = liveByBatch[enr.batch.id];
+            const isLiveOrStarting =
+              enr.accessState.hasAccess &&
+              live &&
+              (live.status === 'live' || live.status === 'starting') &&
+              Boolean(live.meetUrl);
+
+            const courseTitle =
+              locale === 'bn' && enr.course.nameBn ? enr.course.nameBn : enr.course.name;
+
+            return (
+              <Card
+                key={enr.id}
+                className={cn(
+                  'flex flex-col transition-all',
+                  isLiveOrStarting && 'classroom-card-live border-[color:var(--domain-live-border)]'
+                )}
+              >
+                <CardHeader className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge variant="course">{enr.student.name}</Badge>
+                    {isLiveOrStarting && live ? (
+                      <LiveClassBadge
+                        status={live.status}
+                        effectiveStartAt={live.effectiveStartAt}
+                      />
+                    ) : enr.accessState.emergencyActive ? (
+                      <Badge variant="warning">
+                        <Clock className="mr-1 h-3 w-3" />
+                        {enr.accessState.remainingHours}h ({t.dashboard.emergencyActiveBadge})
+                      </Badge>
+                    ) : enr.accessState.paidActive ? (
+                      <Badge variant="success">
+                        {enr.accessState.remainingDays} {t.common.daysLeft}
+                      </Badge>
+                    ) : (
+                      <Badge variant="destructive">
+                        <Lock className="mr-1 h-3 w-3" /> {t.common.expired}
+                      </Badge>
+                    )}
+                  </div>
+                  <CardTitle className="text-xl">{courseTitle}</CardTitle>
+                  <CardDescription>
+                    {enr.batch.name}
+                    {enr.batch.timingDisplay ? ` • ${enr.batch.timingDisplay}` : ''}
+                  </CardDescription>
+                </CardHeader>
+
+                <CardContent className="flex-1 space-y-3">
+                  {!enr.accessState.hasAccess && (
+                    <div className="rounded-xl border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                      {t.dashboard.accessExpiredNotice}
+                    </div>
+                  )}
+
+                  {isLiveOrStarting && live && (
+                    <Button
+                      className="w-full bg-[color:var(--domain-live)] text-white hover:opacity-95"
+                      onClick={() => handleJoinLive(enr.id, live.sessionId)}
+                      disabled={joiningId === enr.id}
+                    >
+                      <Video className="mr-2 h-4 w-4" />
+                      {t.dashboard.joinLiveClass}
+                    </Button>
+                  )}
+                </CardContent>
+
+                <CardFooter className="flex flex-col gap-2">
+                  {enr.accessState.hasAccess ? (
+                    <div className="flex w-full gap-2">
+                      <Link href={`/dashboard/classrooms/${enr.id}`} className="flex-1">
+                        <Button className="w-full" variant={isLiveOrStarting ? 'outline' : 'default'}>
+                          {t.dashboard.enterClassroom} <ArrowRight className="ml-1.5 h-4 w-4" />
+                        </Button>
+                      </Link>
+                      {enr.accessState.remainingDays <= 5 && (
+                        <Link href={`/dashboard/enroll?renew=${enr.id}`}>
+                          <Button variant="secondary" size="sm">
+                            {t.dashboard.renewNow}
+                          </Button>
+                        </Link>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      <Link href={`/dashboard/enroll?renew=${enr.id}`} className="w-full">
+                        <Button className="w-full">
+                          <CreditCard className="mr-1.5 h-4 w-4" />
+                          {t.dashboard.makePayment}
+                        </Button>
+                      </Link>
+                      {enr.accessState.canUseEmergency && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="w-full text-xs text-amber-700 dark:text-amber-300"
+                          onClick={() => setEmergencyEnrollmentId(enr.id)}
+                        >
+                          <Clock className="mr-1.5 h-3.5 w-3.5" />
+                          {t.dashboard.emergencyAccessBtn}
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </CardFooter>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {emergencyEnrollmentId && (
+        <EmergencyAccessModal
+          enrollmentId={emergencyEnrollmentId}
+          open={Boolean(emergencyEnrollmentId)}
+          onOpenChange={(open) => !open && setEmergencyEnrollmentId(null)}
+          onActivated={() => void loadEnrollments()}
+        />
+      )}
+    </div>
+  );
 }
