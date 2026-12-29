@@ -1,34 +1,30 @@
 'use client';
 
-import { Ban } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import React from 'react';
 import Link from 'next/link';
+import { Ban } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 
 export default function PaymentCancelPage() {
-    return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-amber-50 to-yellow-50 dark:from-neutral-900 dark:to-neutral-800 p-4">
-            <div className="bg-card rounded-3xl shadow-2xl p-8 max-w-md w-full text-center">
-                <div className="w-20 h-20 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center mx-auto mb-6">
-                    <Ban className="w-12 h-12 text-amber-500" />
-                </div>
-                <h1 className="text-2xl font-bold text-heading mb-2">Payment Cancelled</h1>
-                <p className="text-body-muted mb-6">
-                    Your payment was cancelled. No charges have been made to your account.
-                </p>
-                
-                <div className="flex flex-col gap-3">
-                    <Link href="/dashboard/payments">
-                        <Button className="w-full" size="lg">
-                            Try Again
-                        </Button>
-                    </Link>
-                    <Link href="/dashboard">
-                        <Button variant="outline" className="w-full" size="lg">
-                            Go to Dashboard
-                        </Button>
-                    </Link>
-                </div>
-            </div>
-        </div>
-    );
+  return (
+    <div className="container mx-auto flex min-h-[70vh] max-w-md items-center justify-center px-4 py-12">
+      <Card className="w-full text-center shadow-lg">
+        <CardHeader className="items-center">
+          <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+            <Ban className="h-8 w-8" />
+          </div>
+          <CardTitle className="text-2xl font-extrabold">Payment Cancelled</CardTitle>
+          <CardDescription>
+            No charge was made. You can try again whenever you&apos;re ready.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Link href="/dashboard">
+            <Button className="w-full">Return to Dashboard</Button>
+          </Link>
+        </CardContent>
+      </Card>
+    </div>
+  );
 }
