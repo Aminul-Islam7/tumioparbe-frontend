@@ -1,665 +1,307 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import * as Yup from 'yup';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { CheckCircle2, Loader2, ShieldCheck, UserPlus, Users, GraduationCap } from 'lucide-react';
+import { toast } from 'sonner';
+import { registerSchema, type RegisterInput } from '@/lib/validators/auth';
+import { useI18n } from '@/i18n/provider';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input, Label } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { authApi } from '@/lib/api';
-import { useAuthStore } from '@/store/authStore';
-import { isAuthenticated, isAdmin as checkIsAdmin } from '@/lib/auth';
-import { CheckCircle, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
-// Step 1: Phone Schema
-const PhoneSchema = Yup.object().shape({
-    phone: Yup.string()
-        .matches(/^01[2-9]\d{8}$/, 'Please enter a valid 11-digit phone number')
-        .required('Phone number is required'),
-});
+function RegisterFormInner() {
+  const { t, locale } = useI18n();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const courseParam = searchParams.get('course');
 
-// Step 2: OTP Schema
-const OTPSchema = Yup.object().shape({
-    otp: Yup.string()
-        .matches(/^\d{4,6}$/, 'OTP must be 4-6 digits')
-        .required('OTP is required'),
-});
+  const [otpSent, setOtpSent] = useState(false);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
 
-// Step 3: Registration Schema
-const RegistrationSchema = Yup.object().shape({
-    name: Yup.string().min(3, 'Name must be at least 3 characters').required('Name is required'),
-    address: Yup.string().required('Address is required'),
-    facebook_profile: Yup.string()
-        .required('Facebook profile is required')
-        .url('Please enter a valid URL'),
-    email: Yup.string().email('Please enter a valid email address'),
-    password: Yup.string()
-        .min(6, 'Password must be at least 6 characters')
-        .required('Password is required'),
-    confirm_password: Yup.string()
-        .oneOf([Yup.ref('password'), ''], 'Passwords must match')
-        .required('Please confirm your password'),
-});
+  const {
+    register,
+    handleSubmit,
+    watch,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm<RegisterInput>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: {
+      accountType: 'parent',
+      preferredLang: locale,
+      phone: '',
+      otpCode: '',
+      name: '',
+      password: '',
+      confirmPassword: '',
+      contactEmail: '',
+      studentName: '',
+      studentGrade: '',
+    },
+  });
 
-interface RegistrationValues {
-    name: string;
-    address: string;
-    facebook_profile: string;
-    email?: string;
-    password: string;
-    confirm_password: string;
-}
+  const accountType = watch('accountType');
+  const phoneValue = watch('phone');
 
-interface ApiErrorResponse extends Error {
-    message: string;
-    response?: {
-        data: {
-            error?: string;
-            message?: string;
-        };
-    };
-}
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = setInterval(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearInterval(id);
+  }, [cooldown]);
 
-export default function Register() {
-    const router = useRouter();
-    const { login } = useAuthStore();
-    const [currentStep, setCurrentStep] = useState(1);
-    const [phone, setPhone] = useState('');
-    const [loading, setLoading] = useState(false);
-    const [countdown, setCountdown] = useState(60);
-    const [errorMessage, setErrorMessage] = useState('');
-    const [successMessage, setSuccessMessage] = useState('');
-    const [showPassword, setShowPassword] = useState(false);
-    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const handleRequestOtp = async () => {
+    setServerError(null);
+    if (!phoneValue || phoneValue.replace(/\D/g, '').length < 10) {
+      setServerError('Please enter a valid 11-digit Bangladeshi phone number first.');
+      return;
+    }
+    setSendingOtp(true);
+    try {
+      const res = await fetch('/api/otp/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: phoneValue, purpose: 'register' }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setServerError(data.error || t.common.errorGeneric);
+        return;
+      }
+      setOtpSent(true);
+      setCooldown(60);
+      if (data.devOtp) setDevOtpHint(data.devOtp);
+      toast.success(t.auth.otpSentHint);
+    } catch {
+      setServerError(t.common.networkError);
+    } finally {
+      setSendingOtp(false);
+    }
+  };
 
-    // Redirect if already logged in
-    useEffect(() => {
-        if (isAuthenticated()) {
-            if (checkIsAdmin()) {
-                router.replace('/admin/dashboard');
-            } else {
-                router.replace('/dashboard');
-            }
-        }
-    }, [router]);
+  const onSubmit = async (values: RegisterInput) => {
+    setServerError(null);
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...values, preferredLang: locale }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setServerError(data.error || t.common.errorGeneric);
+      return;
+    }
+    toast.success(t.dashboard.welcome);
+    if (courseParam) {
+      router.push(`/dashboard/enroll?course=${encodeURIComponent(courseParam)}`);
+    } else {
+      router.push('/dashboard');
+    }
+    router.refresh();
+  };
 
-    useEffect(() => {
-        let timer: NodeJS.Timeout;
-        if (currentStep === 2 && countdown > 0) {
-            timer = setInterval(() => {
-                setCountdown((prev) => prev - 1);
-            }, 1000);
-        }
-        return () => {
-            if (timer) clearInterval(timer);
-        };
-    }, [currentStep, countdown]);
+  return (
+    <div className="container mx-auto flex min-h-[calc(100vh-5rem)] max-w-lg items-center justify-center px-4 py-10">
+      <Card className="w-full shadow-lg">
+        <CardHeader className="space-y-1 text-center">
+          <CardTitle className="text-2xl font-extrabold tracking-tight">{t.auth.registerTitle}</CardTitle>
+          <CardDescription>{t.auth.registerSubtitle}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            {serverError && (
+              <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
+                {serverError}
+              </div>
+            )}
 
-    // Reset countdown when moving to OTP step
-    useEffect(() => {
-        if (currentStep === 2) {
-            setCountdown(60);
-        }
-    }, [currentStep]);
-
-    // Step 1: Request OTP
-    const handlePhoneSubmit = async (values: { phone: string }) => {
-        try {
-            setLoading(true);
-            setErrorMessage('');
-            setSuccessMessage('');
-            await authApi.requestOtp(values.phone);
-            setPhone(values.phone);
-            setSuccessMessage('OTP sent! Please check your phone for verification code.');
-            setTimeout(() => setCurrentStep(2), 500);
-        } catch (error) {
-            const apiError = error as ApiErrorResponse;
-            setErrorMessage(
-                apiError.response?.data?.message ||
-                    apiError.message ||
-                    'Failed to send OTP. Please try again.'
-            );
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    // Step 2: Verify OTP
-    const handleOtpVerify = async (values: { otp: string }) => {
-        try {
-            setLoading(true);
-            setErrorMessage('');
-            setSuccessMessage('');
-            await authApi.verifyOtp(phone, values.otp);
-            setSuccessMessage('Phone verified! Please complete your registration.');
-            setTimeout(() => setCurrentStep(3), 500);
-        } catch (error) {
-            const apiError = error as ApiErrorResponse;
-            setErrorMessage(
-                apiError.response?.data?.message ||
-                    apiError.message ||
-                    'Invalid code. Please check and try again.'
-            );
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    // Step 3: Complete Registration
-    const handleRegistration = async (values: RegistrationValues) => {
-        try {
-            setLoading(true);
-            setErrorMessage('');
-            setSuccessMessage('');
-            // Combine phone with registration data
-            const registrationData = {
-                ...values,
-                phone,
-            };
-
-            const response = await authApi.register(registrationData);
-
-            // Login the user after successful registration
-            if (response.data.success) {
-                login(
-                    { access: response.data.access, refresh: response.data.refresh },
-                    response.data.user
-                );
-
-                setSuccessMessage('Registration successful! Welcome to Tumio Parbe!');
-                // Redirect based on user role
-                const redirectPath = response.data.user.is_admin ? '/admin/dashboard' : '/dashboard';
-                setTimeout(() => router.push(redirectPath), 500);
-            }
-        } catch (error) {
-            const apiError = error as ApiErrorResponse;
-            setErrorMessage(
-                apiError.response?.data?.message ||
-                    apiError.message ||
-                    'Registration failed. Please check your information and try again.'
-            );
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    // Content for each step
-    const renderStepContent = () => {
-        switch (currentStep) {
-            case 1:
-                return (
-                    <Formik
-                        initialValues={{ phone: '' }}
-                        validationSchema={PhoneSchema}
-                        onSubmit={handlePhoneSubmit}
-                    >
-                        {({ errors, touched }) => (
-                            <Form className="space-y-4">
-                                <div className="space-y-2">
-                                    <label htmlFor="phone" className="text-sm font-medium">
-                                        Phone Number
-                                    </label>
-                                    <Field
-                                        id="phone"
-                                        name="phone"
-                                        type="text"
-                                        placeholder="01XXXXXXXXX"
-                                        className={`flex h-12 w-full rounded-xl border bg-card dark:bg-card/50 px-4 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-all ${
-                                            errors.phone && touched.phone
-                                                ? 'border-error'
-                                                : 'border-neutral-200 dark:border-neutral-700'
-                                        }`}
-                                    />
-                                    <ErrorMessage
-                                        name="phone"
-                                        component="div"
-                                        className="text-error text-sm"
-                                    />
-                                </div>
-
-                                {/* Error Message */}
-                                {errorMessage && (
-                                    <div className="flex items-start gap-3 p-4 rounded-xl bg-error-light border border-error/20">
-                                        <AlertCircle className="h-5 w-5 text-error flex-shrink-0 mt-0.5" />
-                                        <p className="text-sm text-error-dark">{errorMessage}</p>
-                                    </div>
-                                )}
-
-                                {/* Success Message */}
-                                {successMessage && (
-                                    <div className="flex items-start gap-3 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800">
-                                        <CheckCircle className="h-5 w-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
-                                        <p className="text-sm text-emerald-800 dark:text-emerald-200">
-                                            {successMessage}
-                                        </p>
-                                    </div>
-                                )}
-
-                                <Button
-                                    type="submit"
-                                    className="w-full"
-                                    size="lg"
-                                    disabled={loading}
-                                >
-                                    {loading ? 'Sending...' : 'Next'}
-                                </Button>
-                            </Form>
-                        )}
-                    </Formik>
-                );
-
-            case 2:
-                return (
-                    <Formik
-                        initialValues={{ otp: '' }}
-                        validationSchema={OTPSchema}
-                        onSubmit={handleOtpVerify}
-                    >
-                        {({ errors, touched }) => (
-                            <Form className="space-y-4">
-                                <div className="space-y-2">
-                                    <div className="text-center mb-2">
-                                        <p className="text-muted-foreground">
-                                            Enter the verification code sent to
-                                            <p className="font-medium text-primary">
-                                                {phone}
-                                                <Button
-                                                    type="button"
-                                                    variant="link"
-                                                    className="text-sm text-body-muted px-2"
-                                                    onClick={() => setCurrentStep(1)}
-                                                >
-                                                    (Change)
-                                                </Button>
-                                            </p>
-                                        </p>
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <label htmlFor="otp" className="text-sm font-medium">
-                                            Verification Code
-                                        </label>
-                                        <Field
-                                            id="otp"
-                                            name="otp"
-                                            type="text"
-                                            placeholder="Enter OTP"
-                                            className={`flex h-12 w-full rounded-xl border bg-card dark:bg-card/50 px-4 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-all ${
-                                                errors.otp && touched.otp
-                                                    ? 'border-error'
-                                                    : 'border-neutral-200 dark:border-neutral-700'
-                                            }`}
-                                        />
-                                        <ErrorMessage
-                                            name="otp"
-                                            component="div"
-                                            className="text-red-500 text-sm"
-                                        />
-                                    </div>
-                                </div>
-
-                                {/* Error Message */}
-                                {errorMessage && (
-                                    <div className="flex items-start gap-2 p-3 rounded-md bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
-                                        <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
-                                        <p className="text-sm text-red-800 dark:text-red-200">
-                                            {errorMessage}
-                                        </p>
-                                    </div>
-                                )}
-
-                                {/* Success Message */}
-                                {successMessage && (
-                                    <div className="flex items-start gap-2 p-3 rounded-md bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800">
-                                        <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400 flex-shrink-0 mt-0.5" />
-                                        <p className="text-sm text-green-800 dark:text-green-200">
-                                            {successMessage}
-                                        </p>
-                                    </div>
-                                )}
-
-                                <div className="flex flex-col space-y-2">
-                                    <Button
-                                        type="submit"
-                                        className="w-full"
-                                        size="lg"
-                                        disabled={loading}
-                                    >
-                                        {loading ? 'Verifying...' : 'Verify OTP'}
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        variant="link"
-                                        className="text-sm"
-                                        disabled={countdown > 0}
-                                        onClick={async () => {
-                                            try {
-                                                setCountdown(60);
-                                                setErrorMessage('');
-                                                setSuccessMessage('');
-                                                await authApi.requestOtp(phone);
-                                                setSuccessMessage(
-                                                    'OTP resent! Please check your phone for a new verification code.'
-                                                );
-                                            } catch (error) {
-                                                const apiError = error as ApiErrorResponse;
-                                                setErrorMessage(
-                                                    apiError.response?.data?.message ||
-                                                        apiError.message ||
-                                                        'Failed to resend OTP. Please try again.'
-                                                );
-                                            }
-                                        }}
-                                    >
-                                        Resend Code {countdown > 0 ? `(${countdown}s)` : ''}
-                                    </Button>
-                                </div>
-                            </Form>
-                        )}
-                    </Formik>
-                );
-
-            case 3:
-                return (
-                    <Formik
-                        initialValues={{
-                            name: '',
-                            address: '',
-                            facebook_profile: '',
-                            email: '',
-                            password: '',
-                            confirm_password: '',
-                        }}
-                        validationSchema={RegistrationSchema}
-                        onSubmit={handleRegistration}
-                    >
-                        {({ errors, touched }) => (
-                            <Form className="space-y-4">
-                                <div className="text-center mb-2">
-                                    <p className="text-sm text-muted-foreground">
-                                        Phone number:{' '}
-                                        <span className="font-medium text-primary">{phone}</span>
-                                    </p>
-                                </div>
-
-                                <div className="space-y-2">
-                                    <label htmlFor="name" className="text-sm font-medium">
-                                        Parent&apos;s Name *
-                                    </label>
-                                    <Field
-                                        id="name"
-                                        name="name"
-                                        type="text"
-                                        placeholder="Parent account name"
-                                        className={`flex h-10 w-full rounded-md border bg-background dark:bg-background/50 px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bubblegum focus-visible:ring-offset-2 ${
-                                            errors.name && touched.name
-                                                ? 'border-red-500'
-                                                : 'border-input'
-                                        }`}
-                                    />
-                                    <ErrorMessage
-                                        name="name"
-                                        component="div"
-                                        className="text-red-500 text-sm"
-                                    />
-                                </div>
-
-                                <div className="space-y-2">
-                                    <label htmlFor="address" className="text-sm font-medium">
-                                        Address *
-                                    </label>
-                                    <Field
-                                        id="address"
-                                        name="address"
-                                        type="text"
-                                        placeholder="e.g. Mirpur, Dhaka"
-                                        className={`flex h-10 w-full rounded-md border bg-background dark:bg-background/50 px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bubblegum focus-visible:ring-offset-2 ${
-                                            errors.address && touched.address
-                                                ? 'border-red-500'
-                                                : 'border-input'
-                                        }`}
-                                    />
-                                    <ErrorMessage
-                                        name="address"
-                                        component="div"
-                                        className="text-red-500 text-sm"
-                                    />
-                                </div>
-
-                                <div className="space-y-2">
-                                    <label
-                                        htmlFor="facebook_profile"
-                                        className="text-sm font-medium"
-                                    >
-                                        Facebook Profile URL *
-                                    </label>
-                                    <Field
-                                        id="facebook_profile"
-                                        name="facebook_profile"
-                                        type="text"
-                                        placeholder="https://facebook.com/your.username"
-                                        className={`flex h-10 w-full rounded-md border bg-background dark:bg-background/50 px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bubblegum focus-visible:ring-offset-2 ${
-                                            errors.facebook_profile && touched.facebook_profile
-                                                ? 'border-red-500'
-                                                : 'border-input'
-                                        }`}
-                                    />
-                                    <ErrorMessage
-                                        name="facebook_profile"
-                                        component="div"
-                                        className="text-red-500 text-sm"
-                                    />
-                                </div>
-
-                                <div className="space-y-2">
-                                    <label htmlFor="email" className="text-sm font-medium">
-                                        Email Address (Optional)
-                                    </label>
-                                    <Field
-                                        id="email"
-                                        name="email"
-                                        type="email"
-                                        placeholder="your.email@example.com"
-                                        className={`flex h-10 w-full rounded-md border bg-background dark:bg-background/50 px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bubblegum focus-visible:ring-offset-2 ${
-                                            errors.email && touched.email
-                                                ? 'border-red-500'
-                                                : 'border-input'
-                                        }`}
-                                    />
-                                    <ErrorMessage
-                                        name="email"
-                                        component="div"
-                                        className="text-red-500 text-sm"
-                                    />
-                                </div>
-
-                                <div className="space-y-2">
-                                    <label htmlFor="password" className="text-sm font-medium">
-                                        Password *
-                                    </label>
-                                    <div className="relative">
-                                        <Field
-                                            id="password"
-                                            name="password"
-                                            type={showPassword ? 'text' : 'password'}
-                                            placeholder="••••••••"
-                                            className={`flex h-10 w-full rounded-md border bg-background dark:bg-background/50 px-3 py-2 pr-10 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bubblegum focus-visible:ring-offset-2 ${
-                                                errors.password && touched.password
-                                                    ? 'border-red-500'
-                                                    : 'border-input'
-                                            }`}
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={() => setShowPassword(!showPassword)}
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300 transition-colors"
-                                        >
-                                            {showPassword ? (
-                                                <EyeOff className="h-4 w-4" />
-                                            ) : (
-                                                <Eye className="h-4 w-4" />
-                                            )}
-                                        </button>
-                                    </div>
-                                    <ErrorMessage
-                                        name="password"
-                                        component="div"
-                                        className="text-red-500 text-sm"
-                                    />
-                                </div>
-
-                                <div className="space-y-2">
-                                    <label
-                                        htmlFor="confirm_password"
-                                        className="text-sm font-medium"
-                                    >
-                                        Confirm Password *
-                                    </label>
-                                    <div className="relative">
-                                        <Field
-                                            id="confirm_password"
-                                            name="confirm_password"
-                                            type={showConfirmPassword ? 'text' : 'password'}
-                                            placeholder="••••••••"
-                                            className={`flex h-10 w-full rounded-md border bg-background dark:bg-background/50 px-3 py-2 pr-10 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bubblegum focus-visible:ring-offset-2 ${
-                                                errors.confirm_password && touched.confirm_password
-                                                    ? 'border-red-500'
-                                                    : 'border-input'
-                                            }`}
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setShowConfirmPassword(!showConfirmPassword)
-                                            }
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300 transition-colors"
-                                        >
-                                            {showConfirmPassword ? (
-                                                <EyeOff className="h-4 w-4" />
-                                            ) : (
-                                                <Eye className="h-4 w-4" />
-                                            )}
-                                        </button>
-                                    </div>
-                                    <ErrorMessage
-                                        name="confirm_password"
-                                        component="div"
-                                        className="text-red-500 text-sm"
-                                    />
-                                </div>
-
-                                {/* Error Message */}
-                                {errorMessage && (
-                                    <div className="flex items-start gap-2 p-3 rounded-md bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
-                                        <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
-                                        <p className="text-sm text-red-800 dark:text-red-200">
-                                            {errorMessage}
-                                        </p>
-                                    </div>
-                                )}
-
-                                {/* Success Message */}
-                                {successMessage && (
-                                    <div className="flex items-start gap-2 p-3 rounded-md bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800">
-                                        <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400 flex-shrink-0 mt-0.5" />
-                                        <p className="text-sm text-green-800 dark:text-green-200">
-                                            {successMessage}
-                                        </p>
-                                    </div>
-                                )}
-
-                                <Button
-                                    type="submit"
-                                    className="w-full text-md hover:opacity-90 transition-opacity"
-                                    disabled={loading}
-                                >
-                                    {loading ? 'Registering...' : 'Complete Registration'}
-                                </Button>
-                            </Form>
-                        )}
-                    </Formik>
-                );
-            default:
-                return null;
-        }
-    };
-
-    return (
-        <>
-            <div className="text-center space-y-2">
-                <h1 className="text-xl font-bold md:text-3xl">Create Parent Account</h1>
-                <p className="text-muted-foreground">One account for all your children</p>
-            </div>
-
-            {/* Step indicators */}
-            <div className="flex justify-between items-center mb-6 mt-6">
-                <div className="flex flex-col items-center">
-                    <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center font-semibold transition-all ${
-                            currentStep >= 1
-                                ? 'bg-primary text-white shadow-bubblegum'
-                                : 'bg-neutral-100 dark:bg-neutral-800 text-body-muted'
-                        }`}
-                    >
-                        {currentStep > 1 ? <CheckCircle className="h-5 w-5" /> : <span>1</span>}
-                    </div>
-                    <span className="text-xs mt-1 text-text-secondary">Phone</span>
-                </div>
-
-                <div className="h-1 flex-1 bg-neutral-200 dark:bg-neutral-700 mx-2 mb-5 rounded-full overflow-hidden">
-                    <div
-                        className="h-full bg-primary transition-all duration-normal rounded-full"
-                        style={{ width: currentStep > 1 ? '100%' : '0%' }}
-                    />
-                </div>
-
-                <div className="flex flex-col items-center">
-                    <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center font-semibold transition-all ${
-                            currentStep >= 2
-                                ? 'bg-primary text-white shadow-bubblegum'
-                                : 'bg-neutral-100 dark:bg-neutral-800 text-body-muted'
-                        }`}
-                    >
-                        {currentStep > 2 ? <CheckCircle className="h-5 w-5" /> : <span>2</span>}
-                    </div>
-                    <span className="text-xs mt-1 text-text-secondary">Verify</span>
-                </div>
-
-                <div className="h-1 flex-1 bg-neutral-200 dark:bg-neutral-700 mx-2 mb-5 rounded-full overflow-hidden">
-                    <div
-                        className="h-full bg-primary transition-all duration-normal rounded-full"
-                        style={{ width: currentStep > 2 ? '100%' : '0%' }}
-                    />
-                </div>
-
-                <div className="flex flex-col items-center ">
-                    <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center font-semibold transition-all ${
-                            currentStep >= 3
-                                ? 'bg-primary text-white shadow-bubblegum'
-                                : 'bg-neutral-100 dark:bg-neutral-800 text-body-muted'
-                        }`}
-                    >
-                        {currentStep > 3 ? <CheckCircle className="h-5 w-5" /> : <span>3</span>}
-                    </div>
-                    <span className="text-xs mt-1 text-text-secondary">Details</span>
-                </div>
-            </div>
-
-            {/* Step Content */}
-            <div className="mt-4">{renderStepContent()}</div>
-
-            {/* Login link */}
-            <div className="text-center pt-4 mt-6 border-t border-neutral-100 dark:border-neutral-800">
-                <span className="text-body-muted">Already have an account?</span>{' '}
-                <Link
-                    href="/login"
-                    className="text-primary hover:text-primary-dark font-semibold transition-colors"
+            {/* Account Type Selector */}
+            <div className="space-y-2">
+              <Label>{t.auth.accountTypeLabel}</Label>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setValue('accountType', 'parent')}
+                  className={cn(
+                    'flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-all',
+                    accountType === 'parent'
+                      ? 'border-primary bg-primary/10 ring-1 ring-primary'
+                      : 'border-border hover:bg-muted/50'
+                  )}
                 >
-                    Log in
-                </Link>
+                  <div className="flex items-center gap-2 font-semibold text-sm">
+                    <Users className="h-4 w-4 text-primary" />
+                    {t.auth.accountTypeParent}
+                  </div>
+                  <span className="text-xs text-muted-foreground">{t.auth.accountTypeParentDesc}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setValue('accountType', 'self')}
+                  className={cn(
+                    'flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-all',
+                    accountType === 'self'
+                      ? 'border-primary bg-primary/10 ring-1 ring-primary'
+                      : 'border-border hover:bg-muted/50'
+                  )}
+                >
+                  <div className="flex items-center gap-2 font-semibold text-sm">
+                    <GraduationCap className="h-4 w-4 text-primary" />
+                    {t.auth.accountTypeSelf}
+                  </div>
+                  <span className="text-xs text-muted-foreground">{t.auth.accountTypeSelfDesc}</span>
+                </button>
+              </div>
             </div>
-        </>
-    );
+
+            {/* Phone + OTP */}
+            <div className="space-y-1.5">
+              <Label htmlFor="phone">{t.auth.phoneLabel}</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="phone"
+                  type="tel"
+                  inputMode="tel"
+                  placeholder={t.auth.phonePlaceholder}
+                  {...register('phone')}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleRequestOtp}
+                  disabled={sendingOtp || cooldown > 0}
+                  className="shrink-0"
+                >
+                  {sendingOtp ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : cooldown > 0 ? (
+                    `${cooldown}s`
+                  ) : otpSent ? (
+                    t.auth.resendOtp
+                  ) : (
+                    t.auth.sendOtp
+                  )}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">{t.auth.phoneWhatsappHint}</p>
+              {errors.phone && <p className="text-xs text-destructive">{errors.phone.message}</p>}
+            </div>
+
+            {otpSent && (
+              <div className="space-y-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {t.auth.otpSentHint}
+                </div>
+                {devOtpHint && (
+                  <p className="text-xs font-mono text-muted-foreground">Dev OTP: {devOtpHint}</p>
+                )}
+                <Label htmlFor="otpCode">{t.auth.otpLabel}</Label>
+                <Input
+                  id="otpCode"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="123456"
+                  {...register('otpCode')}
+                />
+                {errors.otpCode && (
+                  <p className="text-xs text-destructive">{errors.otpCode.message}</p>
+                )}
+              </div>
+            )}
+
+            {/* Full Name */}
+            <div className="space-y-1.5">
+              <Label htmlFor="name">{t.auth.fullNameLabel}</Label>
+              <Input id="name" placeholder="e.g. Ayesha Rahman" {...register('name')} />
+              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+            </div>
+
+            {/* First child name when Parent */}
+            {accountType === 'parent' && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="studentName">{t.auth.studentNameLabel}</Label>
+                  <Input id="studentName" placeholder="e.g. Aryan" {...register('studentName')} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="studentGrade">{t.auth.studentGradeLabel}</Label>
+                  <Input id="studentGrade" placeholder="e.g. Class 4" {...register('studentGrade')} />
+                </div>
+              </div>
+            )}
+
+            {/* Optional Email */}
+            <div className="space-y-1.5">
+              <Label htmlFor="contactEmail">{t.auth.emailOptionalLabel}</Label>
+              <Input
+                id="contactEmail"
+                type="email"
+                placeholder="name@example.com"
+                {...register('contactEmail')}
+              />
+              <p className="text-xs text-muted-foreground">{t.auth.emailHint}</p>
+              {errors.contactEmail && (
+                <p className="text-xs text-destructive">{errors.contactEmail.message}</p>
+              )}
+            </div>
+
+            {/* Passwords */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="password">{t.auth.passwordLabel}</Label>
+                <Input id="password" type="password" {...register('password')} />
+                {errors.password && (
+                  <p className="text-xs text-destructive">{errors.password.message}</p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="confirmPassword">{t.auth.confirmPasswordLabel}</Label>
+                <Input id="confirmPassword" type="password" {...register('confirmPassword')} />
+                {errors.confirmPassword && (
+                  <p className="text-xs text-destructive">{errors.confirmPassword.message}</p>
+                )}
+              </div>
+            </div>
+
+            <Button type="submit" className="w-full" disabled={isSubmitting || !otpSent}>
+              {isSubmitting ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : otpSent ? (
+                <UserPlus className="mr-2 h-4 w-4" />
+              ) : (
+                <ShieldCheck className="mr-2 h-4 w-4" />
+              )}
+              {t.auth.createAccount}
+            </Button>
+          </form>
+
+          <p className="mt-5 text-center text-sm text-muted-foreground">
+            {t.auth.alreadyHaveAccount}{' '}
+            <Link
+              href={courseParam ? `/login?course=${encodeURIComponent(courseParam)}` : '/login'}
+              className="font-semibold text-primary hover:underline"
+            >
+              {t.auth.signIn}
+            </Link>
+          </p>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="p-10 text-center text-sm text-muted-foreground">...</div>}>
+      <RegisterFormInner />
+    </Suspense>
+  );
 }

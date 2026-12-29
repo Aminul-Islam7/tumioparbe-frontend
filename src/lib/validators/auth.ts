@@ -16,7 +16,7 @@ export const bdPhoneSchema = z
 export const loginSchema = z.object({
   phone: bdPhoneSchema,
   password: z.string().min(4, 'Password is required.'),
-  forceLogoutOthers: z.boolean().optional().default(false),
+  forceLogoutOthers: z.boolean().optional(),
 });
 
 export const otpRequestSchema = z.object({
@@ -37,7 +37,7 @@ export const registerSchema = z
     name: z.string().trim().min(2, 'Full name must be at least 2 characters.').max(100),
     password: z.string().min(6, 'Password must be at least 6 characters.').max(72),
     confirmPassword: z.string().min(6, 'Please confirm your password.'),
-    accountType: z.enum(['parent', 'self']).default('parent'),
+    accountType: z.enum(['parent', 'self']),
     contactEmail: z
       .string()
       .trim()
@@ -47,9 +47,8 @@ export const registerSchema = z
     address: z.string().trim().max(300).optional().or(z.literal('')),
     facebookProfile: z.string().trim().max(200).optional().or(z.literal('')),
     studentName: z.string().trim().max(100).optional().or(z.literal('')),
-    studentAge: z.coerce.number().int().min(3).max(99).optional().or(z.literal('')),
     studentGrade: z.string().trim().max(50).optional().or(z.literal('')),
-    preferredLang: z.enum(['bn', 'en']).optional().default('bn'),
+    preferredLang: z.enum(['bn', 'en']).optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     path: ['confirmPassword'],
