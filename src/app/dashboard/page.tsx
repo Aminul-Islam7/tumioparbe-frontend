@@ -164,203 +164,6 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-7">
-      {/* Welcome Banner */}
-      <section
-        className="rounded-3xl p-6 sm:p-7"
-        style={{
-          background: 'var(--tp-parent-banner)',
-          boxShadow: 'var(--tp-shadow-card), var(--tp-ring-subtle)',
-        }}
-      >
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--tp-cta)] text-white shadow-[var(--tp-cta-glow)]">
-            <Sparkles className="h-6 w-6" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-xl font-extrabold tracking-tight text-[var(--tp-ink)] sm:text-2xl">
-              {t.dashboard.welcome}
-              {user ? `, ${user.name}!` : '!'}
-            </h2>
-            <p className="text-sm text-[var(--tp-ink-muted)]">
-              {locale === 'bn'
-                ? 'আজকের লাইভ ক্লাস, নতুন রিসোর্স ও সাবস্ক্রিপশন আপডেট এক নজরে দেখুন'
-                : "Here's what's happening across your classrooms today"}
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Color-Coded Bento Summary Cards (inspired by original Tumio Parbe app) */}
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-        {/* Card 1: Payments / Access Status (Tangerine) */}
-        <div className="rounded-3xl bg-[var(--tp-payment-soft)] p-5 shadow-[var(--tp-shadow-card)] ring-1 ring-orange-500/20 flex flex-col gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-500/15 text-[var(--tp-payment-accent)]">
-              <CreditCard className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-3xl font-extrabold tabular-nums text-[var(--tp-ink)]">
-                {summary.expiredCount}
-              </p>
-              <p className="text-sm font-semibold text-[var(--tp-ink-muted)]">
-                {locale === 'bn' ? 'রিনিউ দরকার' : 'Renewals Due'}
-              </p>
-            </div>
-          </div>
-          <div className="rounded-2xl bg-[var(--tp-surface)]/80 px-4 py-3 text-sm text-[var(--tp-ink-muted)]">
-            {summary.expiredCount > 0
-              ? locale === 'bn'
-                ? `${summary.expiredCount}টি ক্লাসরুমের অ্যাক্সেস শেষ হয়েছে — পেমেন্ট করে আবার চালু করুন।`
-                : `${summary.expiredCount} classroom(s) need renewal to unlock live classes & resources.`
-              : locale === 'bn'
-                ? 'সবগুলো সাবস্ক্রিপশন অ্যাক্টিভ আছে! নিশ্চিন্তে ক্লাস করুন।'
-                : 'All active classrooms are up to date. View payment history & receipts anytime.'}
-          </div>
-          <Link href="/dashboard/payments" className="mt-auto">
-            <Button className="w-full rounded-2xl bg-orange-500 font-bold text-white hover:bg-orange-600 shadow-none">
-              <CreditCard className="mr-2 h-4 w-4" />
-              {locale === 'bn' ? 'পেমেন্ট ও রিসিট দেখুন' : 'Payments & Receipts'}
-            </Button>
-          </Link>
-        </div>
-
-        {/* Card 2: Children / Learner Profile (Lavender) */}
-        <div className="rounded-3xl bg-[var(--tp-student-soft)] p-5 shadow-[var(--tp-shadow-card)] ring-1 ring-purple-500/20 flex flex-col gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-purple-500/15 text-[var(--tp-student-accent)]">
-              <Users className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-3xl font-extrabold tabular-nums text-[var(--tp-ink)]">
-                {summary.childrenCount}
-              </p>
-              <p className="text-sm font-semibold text-[var(--tp-ink-muted)]">
-                {isSelf
-                  ? locale === 'bn'
-                    ? 'সক্রিয় প্রোফাইল'
-                    : 'Learner Profile'
-                  : locale === 'bn'
-                    ? 'নিবন্ধিত সন্তান'
-                    : 'Registered Children'}
-              </p>
-            </div>
-          </div>
-          <div className="rounded-2xl bg-[var(--tp-surface)]/80 px-4 py-3 text-sm text-[var(--tp-ink)] flex flex-wrap gap-2">
-            {enrollments.length > 0 ? (
-              Array.from(new Set(enrollments.map((e) => e.student.name))).map((name) => (
-                <span
-                  key={name}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--tp-student-soft)] px-3 py-1 text-xs font-semibold text-[var(--tp-student-accent)]"
-                >
-                  <User className="h-3 w-3" /> {name}
-                </span>
-              ))
-            ) : (
-              <span className="text-[var(--tp-ink-muted)]">
-                {locale === 'bn'
-                  ? 'নতুন কোর্সে ভর্তি হতে সন্তান যুক্ত করুন।'
-                  : 'Add a child profile to get started.'}
-              </span>
-            )}
-          </div>
-          <Link href={isSelf ? '/dashboard/profile' : '/dashboard/students'} className="mt-auto">
-            <Button className="w-full rounded-2xl bg-purple-600 font-bold text-white hover:bg-purple-700 shadow-none">
-              <Users className="mr-2 h-4 w-4" />
-              {isSelf
-                ? locale === 'bn'
-                  ? 'আমার প্রোফাইল'
-                  : 'Manage Profile'
-                : locale === 'bn'
-                  ? 'সন্তান ম্যানেজ করুন'
-                  : 'Manage Children'}
-            </Button>
-          </Link>
-        </div>
-
-        {/* Card 3: Enrolled Courses (Sky) */}
-        <div className="rounded-3xl bg-[var(--tp-course-soft)] p-5 shadow-[var(--tp-shadow-card)] ring-1 ring-sky-500/20 flex flex-col gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sky-500/15 text-[var(--tp-course-accent)]">
-              <BookOpen className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-3xl font-extrabold tabular-nums text-[var(--tp-ink)]">
-                {summary.activeCount}
-              </p>
-              <p className="text-sm font-semibold text-[var(--tp-ink-muted)]">
-                {locale === 'bn' ? 'অ্যাক্টিভ ক্লাসরুম' : 'Active Classrooms'}
-              </p>
-            </div>
-          </div>
-          <div className="rounded-2xl bg-[var(--tp-surface)]/80 px-4 py-3 text-sm text-[var(--tp-ink-muted)]">
-            {enrollments.length > 0 ? (
-              <p className="font-semibold text-[var(--tp-ink)]">
-                {Array.from(
-                  new Set(
-                    enrollments.map((e) =>
-                      locale === 'bn' && e.course.nameBn ? e.course.nameBn : e.course.name
-                    )
-                  )
-                ).join(' • ')}
-              </p>
-            ) : (
-              <span>
-                {locale === 'bn' ? 'এখনো কোনো কোর্সে ভর্তি হননি।' : 'No courses enrolled yet.'}
-              </span>
-            )}
-          </div>
-          <Link href="/dashboard/courses" className="mt-auto">
-            <Button className="w-full rounded-2xl bg-sky-500 font-bold text-white hover:bg-sky-600 shadow-none">
-              <BookOpen className="mr-2 h-4 w-4" />
-              {locale === 'bn' ? 'সব কোর্স দেখুন' : 'Browse Courses'}
-            </Button>
-          </Link>
-        </div>
-
-        {/* Card 4: Your Profile (Bubblegum) */}
-        <div className="rounded-3xl bg-[var(--tp-profile-soft)] p-5 shadow-[var(--tp-shadow-card)] ring-1 ring-pink-500/20 flex flex-col gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-pink-500/15 text-[var(--tp-cta)]">
-              <User className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-lg font-extrabold text-[var(--tp-ink)]">
-                {user?.name || 'Account'}
-              </p>
-              <p className="text-sm font-semibold text-[var(--tp-ink-muted)]">
-                {locale === 'bn' ? 'আপনার প্রোফাইল' : 'Your Profile'}
-              </p>
-            </div>
-          </div>
-          <div className="space-y-1.5 rounded-2xl bg-[var(--tp-surface)]/80 px-4 py-3 text-xs text-[var(--tp-ink-muted)]">
-            <p className="flex items-center gap-2 text-[var(--tp-ink)] font-medium">
-              <Phone className="h-3.5 w-3.5 text-[var(--tp-cta)]" /> {user?.phone}
-            </p>
-            {user?.district && (
-              <p className="flex items-center gap-2">
-                <MapPin className="h-3.5 w-3.5 text-[var(--tp-cta)]" /> {user.district}
-              </p>
-            )}
-            {user?.facebookProfile && (
-              <a
-                href={user.facebookProfile}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2 text-sky-600 hover:underline dark:text-sky-400"
-              >
-                <ExternalLink className="h-3.5 w-3.5" /> Facebook Profile
-              </a>
-            )}
-          </div>
-          <Link href="/dashboard/profile" className="mt-auto">
-            <Button className="w-full rounded-2xl font-bold shadow-none">
-              <User className="mr-2 h-4 w-4" />
-              {locale === 'bn' ? 'প্রোফাইল এডিট করুন' : 'Edit Profile'}
-            </Button>
-          </Link>
-        </div>
-      </div>
-
       {/* Live Child + Batch Interactive Preview Cards */}
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-2">
@@ -571,6 +374,177 @@ export default function DashboardPage() {
           </div>
         )}
       </section>
+
+      {/* Color-Coded Bento Summary Cards */}
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        {/* Card 1: Payments / Access Status (Tangerine) */}
+        <div className="rounded-3xl bg-[var(--tp-payment-soft)] p-5 shadow-[var(--tp-shadow-card)] ring-1 ring-orange-500/20 flex flex-col gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-500/15 text-[var(--tp-payment-accent)]">
+              <CreditCard className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-3xl font-extrabold tabular-nums text-[var(--tp-ink)]">
+                {summary.expiredCount}
+              </p>
+              <p className="text-sm font-semibold text-[var(--tp-ink-muted)]">
+                {locale === 'bn' ? 'রিনিউ দরকার' : 'Renewals Due'}
+              </p>
+            </div>
+          </div>
+          <div className="rounded-2xl bg-[var(--tp-surface)]/80 px-4 py-3 text-sm text-[var(--tp-ink-muted)]">
+            {summary.expiredCount > 0
+              ? locale === 'bn'
+                ? `${summary.expiredCount}টি ক্লাসরুমের অ্যাক্সেস শেষ হয়েছে — পেমেন্ট করে আবার চালু করুন।`
+                : `${summary.expiredCount} classroom(s) need renewal to unlock live classes & resources.`
+              : locale === 'bn'
+                ? 'সবগুলো সাবস্ক্রিপশন অ্যাক্টিভ আছে! নিশ্চিন্তে ক্লাস করুন।'
+                : 'All active classrooms are up to date. View payment history & receipts anytime.'}
+          </div>
+          <Link href="/dashboard/payments" className="mt-auto">
+            <Button className="w-full rounded-2xl bg-orange-500 font-bold text-white hover:bg-orange-600 shadow-none">
+              <CreditCard className="mr-2 h-4 w-4" />
+              {locale === 'bn' ? 'পেমেন্ট ও রিসিট দেখুন' : 'Payments & Receipts'}
+            </Button>
+          </Link>
+        </div>
+
+        {/* Card 2: Children / Learner Profile (Lavender) */}
+        <div className="rounded-3xl bg-[var(--tp-student-soft)] p-5 shadow-[var(--tp-shadow-card)] ring-1 ring-purple-500/20 flex flex-col gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-purple-500/15 text-[var(--tp-student-accent)]">
+              <Users className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-3xl font-extrabold tabular-nums text-[var(--tp-ink)]">
+                {summary.childrenCount}
+              </p>
+              <p className="text-sm font-semibold text-[var(--tp-ink-muted)]">
+                {isSelf
+                  ? locale === 'bn'
+                    ? 'সক্রিয় প্রোফাইল'
+                    : 'Learner Profile'
+                  : locale === 'bn'
+                    ? 'নিবন্ধিত সন্তান'
+                    : 'Registered Children'}
+              </p>
+            </div>
+          </div>
+          <div className="rounded-2xl bg-[var(--tp-surface)]/80 px-4 py-3 text-sm text-[var(--tp-ink)] flex flex-wrap gap-2">
+            {enrollments.length > 0 ? (
+              Array.from(new Set(enrollments.map((e) => e.student.name))).map((name) => (
+                <span
+                  key={name}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--tp-student-soft)] px-3 py-1 text-xs font-semibold text-[var(--tp-student-accent)]"
+                >
+                  <User className="h-3 w-3" /> {name}
+                </span>
+              ))
+            ) : (
+              <span className="text-[var(--tp-ink-muted)]">
+                {locale === 'bn'
+                  ? 'নতুন কোর্সে ভর্তি হতে সন্তান যুক্ত করুন।'
+                  : 'Add a child profile to get started.'}
+              </span>
+            )}
+          </div>
+          <Link href={isSelf ? '/dashboard/profile' : '/dashboard/students'} className="mt-auto">
+            <Button className="w-full rounded-2xl bg-purple-600 font-bold text-white hover:bg-purple-700 shadow-none">
+              <Users className="mr-2 h-4 w-4" />
+              {isSelf
+                ? locale === 'bn'
+                  ? 'আমার প্রোফাইল'
+                  : 'Manage Profile'
+                : locale === 'bn'
+                  ? 'সন্তান ম্যানেজ করুন'
+                  : 'Manage Children'}
+            </Button>
+          </Link>
+        </div>
+
+        {/* Card 3: Enrolled Courses (Sky) */}
+        <div className="rounded-3xl bg-[var(--tp-course-soft)] p-5 shadow-[var(--tp-shadow-card)] ring-1 ring-sky-500/20 flex flex-col gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sky-500/15 text-[var(--tp-course-accent)]">
+              <BookOpen className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-3xl font-extrabold tabular-nums text-[var(--tp-ink)]">
+                {summary.activeCount}
+              </p>
+              <p className="text-sm font-semibold text-[var(--tp-ink-muted)]">
+                {locale === 'bn' ? 'অ্যাক্টিভ ক্লাসরুম' : 'Active Classrooms'}
+              </p>
+            </div>
+          </div>
+          <div className="rounded-2xl bg-[var(--tp-surface)]/80 px-4 py-3 text-sm text-[var(--tp-ink-muted)]">
+            {enrollments.length > 0 ? (
+              <p className="font-semibold text-[var(--tp-ink)]">
+                {Array.from(
+                  new Set(
+                    enrollments.map((e) =>
+                      locale === 'bn' && e.course.nameBn ? e.course.nameBn : e.course.name
+                    )
+                  )
+                ).join(' • ')}
+              </p>
+            ) : (
+              <span>
+                {locale === 'bn' ? 'এখনো কোনো কোর্সে ভর্তি হননি।' : 'No courses enrolled yet.'}
+              </span>
+            )}
+          </div>
+          <Link href="/dashboard/courses" className="mt-auto">
+            <Button className="w-full rounded-2xl bg-sky-500 font-bold text-white hover:bg-sky-600 shadow-none">
+              <BookOpen className="mr-2 h-4 w-4" />
+              {locale === 'bn' ? 'সব কোর্স দেখুন' : 'Browse Courses'}
+            </Button>
+          </Link>
+        </div>
+
+        {/* Card 4: Your Profile (Bubblegum) */}
+        <div className="rounded-3xl bg-[var(--tp-profile-soft)] p-5 shadow-[var(--tp-shadow-card)] ring-1 ring-pink-500/20 flex flex-col gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-pink-500/15 text-[var(--tp-cta)]">
+              <User className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-lg font-extrabold text-[var(--tp-ink)]">
+                {user?.name || 'Account'}
+              </p>
+              <p className="text-sm font-semibold text-[var(--tp-ink-muted)]">
+                {locale === 'bn' ? 'আপনার প্রোফাইল' : 'Your Profile'}
+              </p>
+            </div>
+          </div>
+          <div className="space-y-1.5 rounded-2xl bg-[var(--tp-surface)]/80 px-4 py-3 text-xs text-[var(--tp-ink-muted)]">
+            <p className="flex items-center gap-2 text-[var(--tp-ink)] font-medium">
+              <Phone className="h-3.5 w-3.5 text-[var(--tp-cta)]" /> {user?.phone}
+            </p>
+            {user?.district && (
+              <p className="flex items-center gap-2">
+                <MapPin className="h-3.5 w-3.5 text-[var(--tp-cta)]" /> {user.district}
+              </p>
+            )}
+            {user?.facebookProfile && (
+              <a
+                href={user.facebookProfile}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 text-sky-600 hover:underline dark:text-sky-400"
+              >
+                <ExternalLink className="h-3.5 w-3.5" /> Facebook Profile
+              </a>
+            )}
+          </div>
+          <Link href="/dashboard/profile" className="mt-auto">
+            <Button className="w-full rounded-2xl font-bold shadow-none">
+              <User className="mr-2 h-4 w-4" />
+              {locale === 'bn' ? 'প্রোফাইল এডিট করুন' : 'Edit Profile'}
+            </Button>
+          </Link>
+        </div>
+      </div>
 
       {emergencyEnrollmentId && (
         <EmergencyAccessModal
