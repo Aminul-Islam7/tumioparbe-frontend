@@ -41,12 +41,9 @@ export default function AdminEmailsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight">Email Notification Toggles (Resend)</h1>
-        <p className="text-xs text-muted-foreground">
-          Control which transactional emails are sent via Resend (free tier: 100/day). All emails include the unverified-email WhatsApp disclaimer footer.
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Control which transactional emails are sent via Resend (free tier: 100/day). All emails include the unverified-email WhatsApp disclaimer footer.
+      </p>
 
       <Card>
         <CardHeader>

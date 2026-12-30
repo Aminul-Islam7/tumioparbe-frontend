@@ -69,16 +69,7 @@ export default function MembershipsPage() {
   };
 
   return (
-    <div className="container mx-auto max-w-6xl px-4 py-8 space-y-6">
-      <div>
-        <Badge variant="membership" className="mb-2">
-          <Award className="mr-1 h-3 w-3" /> {t.nav.memberships}
-        </Badge>
-        <h1 className="text-3xl font-extrabold tracking-tight">
-          {locale === 'bn' ? 'ক্লাব ও মেম্বারশিপ' : 'Clubs & Memberships'}
-        </h1>
-      </div>
-
+    <div className="container mx-auto max-w-6xl px-4 py-2 space-y-6">
       {loading ? (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <CardSkeleton />

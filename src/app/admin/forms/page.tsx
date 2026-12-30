@@ -69,8 +69,6 @@ export default function AdminFormsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-extrabold tracking-tight">Forms, Events & Workshops</h1>
-
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Quick Create Event / Form</CardTitle>

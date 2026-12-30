@@ -151,10 +151,6 @@ function AdminSettingsInner() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-extrabold tracking-tight text-[var(--tp-ink)]">
-        System Settings &amp; Integrations
-      </h1>
-
       {/* GreenWeb SMS Balance Card (restored from old Settings page) */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-4 pb-3">

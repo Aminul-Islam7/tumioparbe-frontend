@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { CreditCard, Receipt, RefreshCw, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useI18n } from '@/i18n/provider';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
@@ -93,16 +93,13 @@ export default function PaymentsPage() {
   };
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-8 space-y-6">
+    <div className="container mx-auto max-w-5xl px-4 py-2 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">{t.dashboard.paymentHistory}</h1>
-          <p className="text-sm text-muted-foreground">
-            {locale === 'bn'
-              ? 'যেকোনো পেমেন্টে ক্লিক করে ফরমাল রিসিট ডাউনলোড বা শেয়ার করুন'
-              : 'Click any completed payment to download, print, or share your formal receipt'}
-          </p>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          {locale === 'bn'
+            ? 'যেকোনো পেমেন্টে ক্লিক করে ফরমাল রিসিট ডাউনলোড বা শেয়ার করুন'
+            : 'Click any completed payment to download, print, or share your formal receipt'}
+        </p>
         <Button variant="outline" size="sm" onClick={() => setCustomOpen(true)}>
           <Plus className="mr-1.5 h-4 w-4" />
           {locale === 'bn' ? 'কাস্টম পেমেন্ট' : 'Custom Payment'}
@@ -110,10 +107,7 @@ export default function PaymentsPage() {
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t.dashboard.paymentHistory}</CardTitle>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="pt-6">
           {loading ? (
             <TableSkeleton rows={4} />
           ) : payments.length === 0 ? (
