@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { usePathname } from 'next/navigation';
+import React, { useEffect } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   BookOpen,
   CreditCard,
@@ -19,8 +19,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const { user } = useAuth();
   const { locale } = useI18n();
   const pathname = usePathname();
+  const router = useRouter();
 
   const isSelfLearner = user?.accountType === 'self';
+
+  useEffect(() => {
+    if (isSelfLearner && pathname?.startsWith('/dashboard/students')) {
+      router.replace('/dashboard');
+    }
+  }, [isSelfLearner, pathname, router]);
 
   const navLinks: PortalNavLink[] = [
     {

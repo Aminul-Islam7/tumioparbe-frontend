@@ -105,7 +105,14 @@ export function PortalShell({
 
   useEffect(() => {
     if (!loading && !user) {
-      router.replace(`/login?next=${encodeURIComponent(pathname || homeHref)}`);
+      void (async () => {
+        try {
+          await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+        } catch {
+          // ignore
+        }
+        router.replace(`/login?next=${encodeURIComponent(pathname || homeHref)}`);
+      })();
     }
   }, [loading, user, router, pathname, homeHref]);
 

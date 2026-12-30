@@ -21,6 +21,7 @@ import { toast } from 'sonner';
 import { registerSchema, type RegisterInput } from '@/lib/validators/auth';
 import { sanitizeNextPath } from '@/lib/security';
 import { useI18n } from '@/i18n/provider';
+import { useAuth } from '@/hooks/use-auth';
 import { Input, Label } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { DistrictSelect } from '@/components/shared/district-select';
@@ -30,6 +31,7 @@ type Step = 1 | 2 | 3;
 
 function RegisterFormInner() {
   const { t, locale } = useI18n();
+  const { setUser } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const courseParam = searchParams.get('course');
@@ -156,6 +158,9 @@ function RegisterFormInner() {
       if (!res.ok) {
         setServerError(data.error || t.common.errorGeneric);
         return;
+      }
+      if (data.user) {
+        setUser(data.user);
       }
       toast.success(t.dashboard.welcome);
       if (courseParam) {

@@ -187,15 +187,17 @@ export function UserMenu({
               <CreditCard className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
               <span>{t.nav.payments}</span>
             </Link>
-            <Link
-              href="/dashboard/students"
-              onClick={() => setOpen(false)}
-              className={itemClass}
-              role="menuitem"
-            >
-              <Users className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
-              <span>{t.nav.students}</span>
-            </Link>
+            {user.accountType !== 'self' && (
+              <Link
+                href="/dashboard/students"
+                onClick={() => setOpen(false)}
+                className={itemClass}
+                role="menuitem"
+              >
+                <Users className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
+                <span>{t.nav.students}</span>
+              </Link>
+            )}
             <Link
               href="/dashboard/memberships"
               onClick={() => setOpen(false)}

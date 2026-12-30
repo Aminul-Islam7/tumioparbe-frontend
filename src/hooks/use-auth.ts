@@ -28,6 +28,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   activeDevices: ActiveDevice[];
   loading: boolean;
+  setUser: (user: AuthUser | null) => void;
   refresh: () => Promise<AuthUser | null>;
   logout: () => Promise<void>;
 }
@@ -73,7 +74,7 @@ export function AuthProvider({
 
   return React.createElement(
     AuthContext.Provider,
-    { value: { user, activeDevices, loading, refresh, logout } },
+    { value: { user, activeDevices, loading, setUser, refresh, logout } },
     children
   );
 }
@@ -122,6 +123,7 @@ export function useAuth() {
     user: fallbackUser,
     activeDevices: fallbackDevices,
     loading: fallbackLoading,
+    setUser: setFallbackUser,
     refresh: fallbackRefresh,
     logout: fallbackLogout,
   };

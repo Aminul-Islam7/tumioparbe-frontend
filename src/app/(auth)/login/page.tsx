@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { loginSchema, type LoginInput } from '@/lib/validators/auth';
 import { sanitizeNextPath } from '@/lib/security';
 import { useI18n } from '@/i18n/provider';
+import { useAuth } from '@/hooks/use-auth';
 import { Input, Label } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
@@ -29,6 +30,7 @@ interface ConflictDevice {
 
 function LoginFormInner() {
   const { t, locale } = useI18n();
+  const { setUser } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextParam = sanitizeNextPath(searchParams.get('next'));
@@ -94,6 +96,9 @@ function LoginFormInner() {
         return;
       }
 
+      if (data.user) {
+        setUser(data.user);
+      }
       toast.success(t.dashboard.welcome);
       redirectAfterLogin(data.user?.role || 'user');
     } catch {
