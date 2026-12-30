@@ -7,7 +7,7 @@ import { isTeacherAssignedToBatch, requireTeacher } from '@/lib/auth/rbac';
 import {
   createMeetSpace,
   endMeetActiveConference,
-  isGoogleMeetConfigured,
+  hasGoogleMeetCredentials,
   lockMeetSpace,
 } from '@/lib/meet/client';
 import { getDhakaNowParts } from '@/lib/meet/lifecycle';
@@ -65,7 +65,7 @@ export async function POST(req: Request) {
 
       let meetSpaceName: string | null = null;
       let meetUrl: string | null = batch.fallbackClassLink || null;
-      if (isGoogleMeetConfigured()) {
+      if ((await hasGoogleMeetCredentials())) {
         try {
           const space = await createMeetSpace();
           meetSpaceName = space.name;
@@ -149,7 +149,7 @@ export async function POST(req: Request) {
 
       let meetSpaceName = session.meetSpaceName;
       let meetUrl = session.meetUrl;
-      if (isWithinTenMin && !meetUrl && isGoogleMeetConfigured()) {
+      if (isWithinTenMin && !meetUrl && (await hasGoogleMeetCredentials())) {
         try {
           const space = await createMeetSpace();
           meetSpaceName = space.name;

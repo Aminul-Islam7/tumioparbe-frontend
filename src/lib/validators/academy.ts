@@ -112,7 +112,7 @@ export const manualPaymentSchema = z.object({
   method: z.enum(['manual_cash', 'manual_bkash', 'manual_bank']),
   amount: z.coerce.number().min(0),
   customNote: z.string().trim().max(500).optional().or(z.literal('')),
-  intentPayload: z.record(z.unknown()).optional(),
+  intentPayload: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type StudentInput = z.infer<typeof studentSchema>;

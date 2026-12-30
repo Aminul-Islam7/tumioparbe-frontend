@@ -17,7 +17,8 @@ export type EmailTypeKey =
   | 'new_announcement'
   | 'new_resource_posted'
   | 'membership_activated'
-  | 'event_ticket';
+  | 'event_ticket'
+  | 'google_meet_token_expired';
 
 export interface SendEmailParams {
   to: string | null | undefined;

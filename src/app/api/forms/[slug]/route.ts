@@ -19,7 +19,7 @@ const submitSchema = z.object({
   respondentName: z.string().trim().min(2).max(120),
   respondentPhone: z.string().trim().min(10).max(20),
   respondentEmail: z.string().trim().email().optional().or(z.literal('')),
-  answers: z.record(z.unknown()),
+  answers: z.record(z.string(), z.unknown()),
 });
 
 export async function GET(

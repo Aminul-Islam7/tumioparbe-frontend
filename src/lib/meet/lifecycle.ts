@@ -4,7 +4,7 @@ import { batchSchedules, batches, classSessions } from '@/db/schema';
 import {
   createMeetSpace,
   getMeetSpace,
-  isGoogleMeetConfigured,
+  hasGoogleMeetCredentials,
   lockMeetSpace,
 } from './client';
 
@@ -134,7 +134,7 @@ export async function syncBatchLiveSession(batchId: string): Promise<LiveSession
     let meetUrl = current.meetUrl;
 
     if (!meetUrl) {
-      if (isGoogleMeetConfigured()) {
+      if ((await hasGoogleMeetCredentials())) {
         try {
           const created = await createMeetSpace();
           meetSpaceName = created.name;
@@ -186,7 +186,7 @@ export async function syncBatchLiveSession(batchId: string): Promise<LiveSession
   if (current.status === 'live') {
     const shouldCheckMeet =
       current.meetSpaceName &&
-      isGoogleMeetConfigured() &&
+      (await hasGoogleMeetCredentials()) &&
       (!current.lastMeetCheckAt ||
         now.getTime() - current.lastMeetCheckAt.getTime() >= THIRTY_SEC_MS);
 

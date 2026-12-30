@@ -106,3 +106,24 @@ export const systemSettings = pgTable('system_settings', {
     googleAnalyticsId: text('google_analytics_id'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const googleMeetStatusEnum = pgEnum('google_meet_status', [
+    'connected',
+    'expired',
+    'disconnected',
+]);
+
+export const googleMeetTokens = pgTable('google_meet_tokens', {
+    id: integer('id').primaryKey().default(1),
+    refreshToken: text('refresh_token'),
+    accessToken: text('access_token'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    connectedEmail: text('connected_email'),
+    status: googleMeetStatusEnum('status').notNull().default('disconnected'),
+    lastError: text('last_error'),
+    lastAlertSentAt: timestamp('last_alert_sent_at', { withTimezone: true }),
+    connectedByUserId: text('connected_by_user_id').references(() => users.id, {
+        onDelete: 'set null',
+    }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
