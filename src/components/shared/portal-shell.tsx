@@ -293,8 +293,8 @@ export function PortalShell({
       {/* Mobile Drawer */}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-[var(--tp-surface)] shadow-2xl transition-transform duration-300 ease-out lg:hidden',
-          isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          'fixed inset-y-0 right-0 z-50 flex w-72 flex-col bg-[var(--tp-surface)] shadow-2xl transition-transform duration-300 ease-out lg:hidden',
+          isMobileSidebarOpen ? 'translate-x-0' : 'translate-x-full'
         )}
       >
         <button

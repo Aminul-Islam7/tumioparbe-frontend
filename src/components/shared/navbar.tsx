@@ -136,81 +136,124 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Right-Side Nav Sheet */}
       {mobileOpen && (
-        <div className="bg-[var(--tp-surface)] px-4 py-4 shadow-xl md:hidden">
-          <div className="flex flex-col gap-1.5">
-            <Link href="/" onClick={() => setMobileOpen(false)} className={navLinkClass('/')}>
-              {locale === 'bn' ? 'হোম' : 'Home'}
-            </Link>
-            <Link
-              href="/#courses"
-              onClick={() => setMobileOpen(false)}
-              className={navLinkClass('/dashboard/courses')}
-            >
-              {locale === 'bn' ? 'কোর্সসমূহ' : 'Courses'}
-            </Link>
-            {user && (
-              <>
-                <Link
-                  href="/dashboard"
-                  onClick={() => setMobileOpen(false)}
-                  className={navLinkClass('/dashboard')}
-                >
-                  {t.nav.dashboard}
-                </Link>
-                <Link
-                  href="/dashboard/payments"
-                  onClick={() => setMobileOpen(false)}
-                  className={navLinkClass('/dashboard/payments')}
-                >
-                  {t.nav.payments}
-                </Link>
-              </>
-            )}
-            {user && (user.role === 'teacher' || user.role === 'admin') && (
-              <Link
-                href="/teacher"
-                onClick={() => setMobileOpen(false)}
-                className={navLinkClass('/teacher')}
-              >
-                {t.nav.teacherPortal}
-              </Link>
-            )}
-            {user && user.role === 'admin' && (
-              <Link
-                href="/admin"
-                onClick={() => setMobileOpen(false)}
-                className={navLinkClass('/admin')}
-              >
-                {t.nav.adminConsole}
-              </Link>
-            )}
-
-            <div className="mt-3 pt-3 flex flex-col gap-2">
-              {user ? (
-                <Button variant="outline" className="w-full" onClick={handleLogout}>
-                  <LogOut className="h-4 w-4" />
-                  {t.nav.logout}
-                </Button>
-              ) : (
-                <div className="grid grid-cols-2 gap-2.5">
-                  <Link href="/login" onClick={() => setMobileOpen(false)}>
-                    <Button variant="outline" className="w-full">
-                      {locale === 'bn' ? 'লগ-ইন' : 'Log In'}
-                    </Button>
-                  </Link>
-                  <Link href="/register" onClick={() => setMobileOpen(false)}>
-                    <Button className="w-full">
-                      {locale === 'bn' ? 'রেজিস্ট্রেশন' : 'Register'}
-                    </Button>
-                  </Link>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <div
+          className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-sm md:hidden"
+          onClick={() => setMobileOpen(false)}
+        />
       )}
+      <aside
+        aria-hidden={!mobileOpen}
+        className={cn(
+          'fixed inset-y-0 right-0 z-50 flex w-72 flex-col bg-[var(--tp-surface)] p-5 shadow-2xl transition-transform duration-300 ease-out md:hidden',
+          mobileOpen ? 'translate-x-0' : 'translate-x-full pointer-events-none'
+        )}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <Logo size="small" />
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--tp-surface-subtle)] text-[var(--tp-ink)]"
+            aria-label="Close Menu"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <nav className="flex flex-1 flex-col gap-1.5 overflow-y-auto">
+          <Link href="/" onClick={() => setMobileOpen(false)} className={navLinkClass('/')}>
+            {locale === 'bn' ? 'হোম' : 'Home'}
+          </Link>
+          <Link
+            href="/#courses"
+            onClick={() => setMobileOpen(false)}
+            className={navLinkClass('/dashboard/courses')}
+          >
+            {locale === 'bn' ? 'কোর্সসমূহ' : 'Courses'}
+          </Link>
+          <Link
+            href="/#how-it-works"
+            onClick={() => setMobileOpen(false)}
+            className={navLinkClass('/#how-it-works')}
+          >
+            {locale === 'bn' ? 'কীভাবে শিখবে' : 'How it Works'}
+          </Link>
+          <Link
+            href="/#support"
+            onClick={() => setMobileOpen(false)}
+            className={navLinkClass('/#support')}
+          >
+            {locale === 'bn' ? 'যোগাযোগ' : 'Contact'}
+          </Link>
+          {user && (
+            <>
+              <Link
+                href="/dashboard"
+                onClick={() => setMobileOpen(false)}
+                className={navLinkClass('/dashboard')}
+              >
+                {t.nav.dashboard}
+              </Link>
+              <Link
+                href="/dashboard/payments"
+                onClick={() => setMobileOpen(false)}
+                className={navLinkClass('/dashboard/payments')}
+              >
+                {t.nav.payments}
+              </Link>
+              <Link
+                href="/dashboard/account"
+                onClick={() => setMobileOpen(false)}
+                className={navLinkClass('/dashboard/account')}
+              >
+                {locale === 'bn' ? 'অ্যাকাউন্ট সেটিংস' : 'Account Settings'}
+              </Link>
+            </>
+          )}
+          {user && (user.role === 'teacher' || user.role === 'admin') && (
+            <Link
+              href="/teacher"
+              onClick={() => setMobileOpen(false)}
+              className={navLinkClass('/teacher')}
+            >
+              {t.nav.teacherPortal}
+            </Link>
+          )}
+          {user && user.role === 'admin' && (
+            <Link
+              href="/admin"
+              onClick={() => setMobileOpen(false)}
+              className={navLinkClass('/admin')}
+            >
+              {t.nav.adminConsole}
+            </Link>
+          )}
+        </nav>
+
+        <div className="mt-4 pt-4 border-t border-slate-200/70 dark:border-slate-800/80 flex flex-col gap-2">
+          {user ? (
+            <Button variant="outline" className="w-full" onClick={handleLogout}>
+              <LogOut className="h-4 w-4" />
+              {t.nav.logout}
+            </Button>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5">
+              <Link href="/login" onClick={() => setMobileOpen(false)}>
+                <Button variant="outline" className="w-full">
+                  {locale === 'bn' ? 'লগ-ইন' : 'Log In'}
+                </Button>
+              </Link>
+              <Link href="/register" onClick={() => setMobileOpen(false)}>
+                <Button className="w-full">
+                  {locale === 'bn' ? 'রেজিস্ট্রেশন' : 'Register'}
+                </Button>
+              </Link>
+            </div>
+          )}
+        </div>
+      </aside>
     </header>
   );
 }
