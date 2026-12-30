@@ -6,16 +6,23 @@ import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, Menu, X, GraduationCap, ShieldCheck, LayoutDashboard } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useI18n } from '@/i18n/provider';
+import Logo from '@/components/shared/logo';
+import LightDarkSwitch from '@/components/shared/light-dark-switch';
 import { LanguageSwitch } from '@/components/shared/language-switch';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 export default function Navbar() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const { user, loading, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Hide global top navbar inside dashboard/admin shells that have their own header + sidebar
+  if (pathname?.startsWith('/dashboard') || pathname?.startsWith('/admin')) {
+    return null;
+  }
 
   const handleLogout = async () => {
     await logout();
@@ -26,29 +33,30 @@ export default function Navbar() {
 
   const navLinkClass = (href: string) =>
     cn(
-      'rounded-xl px-3 py-2 text-sm font-medium transition-colors',
-      pathname === href || pathname.startsWith(`${href}/`)
-        ? 'bg-primary/15 text-primary font-semibold'
-        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+      'rounded-full px-3.5 py-2 text-sm font-semibold transition-colors',
+      pathname === href || (href !== '/' && pathname?.startsWith(`${href}/`))
+        ? 'bg-[var(--tp-cta-soft)] text-[var(--tp-cta)]'
+        : 'text-[var(--tp-ink-muted)] hover:text-[var(--tp-ink)] hover:bg-[var(--tp-surface-subtle)]'
     );
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border/70 bg-background/85 backdrop-blur-md">
-      <div className="container mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
-        <Link href="/" className="flex items-center gap-2.5 font-extrabold tracking-tight text-lg">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-            TP
-          </span>
-          <span>{t.common.appName}</span>
-        </Link>
+    <header className="sticky top-0 z-40 w-full bg-[var(--tp-surface)]/85 backdrop-blur-xl shadow-[0_1px_16px_rgba(15,23,42,0.05)] dark:shadow-[0_1px_20px_rgba(0,0,0,0.4)]">
+      <div className="mx-auto flex h-18 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <Logo size="medium" />
 
         {/* Desktop Nav */}
         <nav className="hidden items-center gap-1 md:flex">
           <Link href="/" className={navLinkClass('/')}>
-            {t.nav.home}
+            {locale === 'bn' ? 'হোম' : 'Home'}
           </Link>
-          <Link href="/dashboard/courses" className={navLinkClass('/dashboard/courses')}>
-            {t.nav.courses}
+          <Link href="/#courses" className={navLinkClass('/dashboard/courses')}>
+            {locale === 'bn' ? 'কোর্সসমূহ' : 'Courses'}
+          </Link>
+          <Link href="/#how-it-works" className={navLinkClass('/#how-it-works')}>
+            {locale === 'bn' ? 'কীভাবে শিখবে' : 'How it Works'}
+          </Link>
+          <Link href="/#support" className={navLinkClass('/#support')}>
+            {locale === 'bn' ? 'যোগাযোগ' : 'Contact'}
           </Link>
           {user && (
             <Link href="/dashboard" className={navLinkClass('/dashboard')}>
@@ -76,41 +84,47 @@ export default function Navbar() {
           )}
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
+        {/* Right Controls: Theme Toggle + Language + Auth */}
+        <div className="hidden items-center gap-2.5 md:flex">
+          <LightDarkSwitch />
           <LanguageSwitch />
           {!loading && user ? (
             <div className="flex items-center gap-2">
               <Link
                 href="/dashboard/profile"
-                className="rounded-xl border border-border px-3 py-1.5 text-xs font-semibold hover:bg-muted"
+                className="rounded-full bg-[var(--tp-surface-subtle)] px-3.5 py-1.5 text-xs font-semibold text-[var(--tp-ink)] hover:opacity-90 transition-opacity"
               >
                 {user.name}
               </Link>
-              <Button variant="ghost" size="sm" onClick={handleLogout} aria-label={t.nav.logout}>
+              <Button variant="ghost" size="icon" onClick={handleLogout} aria-label={t.nav.logout}>
                 <LogOut className="h-4 w-4" />
               </Button>
             </div>
           ) : !loading ? (
             <div className="flex items-center gap-2">
-              <Link href="/login">
-                <Button variant="ghost" size="sm">
-                  {t.nav.login}
-                </Button>
+              <Link
+                href="/login"
+                className="px-3.5 py-2 text-sm font-bold text-[var(--tp-course-accent)] hover:opacity-80 transition-opacity"
+              >
+                {locale === 'bn' ? 'লগ-ইন' : 'Log In'}
               </Link>
               <Link href="/register">
-                <Button size="sm">{t.nav.register}</Button>
+                <Button size="sm" className="px-5">
+                  {locale === 'bn' ? 'রেজিস্ট্রেশন' : 'Register'}
+                </Button>
               </Link>
             </div>
           ) : null}
         </div>
 
-        {/* Mobile Menu Trigger */}
-        <div className="flex items-center gap-2 md:hidden">
+        {/* Mobile Controls */}
+        <div className="flex items-center gap-1.5 md:hidden">
+          <LightDarkSwitch />
           <LanguageSwitch />
           <button
             type="button"
             onClick={() => setMobileOpen((o) => !o)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--tp-surface-subtle)] text-[var(--tp-ink)]"
             aria-label="Toggle Menu"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -120,17 +134,17 @@ export default function Navbar() {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="border-t border-border bg-background px-4 py-4 md:hidden">
+        <div className="bg-[var(--tp-surface)] px-4 py-4 shadow-xl md:hidden">
           <div className="flex flex-col gap-1.5">
             <Link href="/" onClick={() => setMobileOpen(false)} className={navLinkClass('/')}>
-              {t.nav.home}
+              {locale === 'bn' ? 'হোম' : 'Home'}
             </Link>
             <Link
-              href="/dashboard/courses"
+              href="/#courses"
               onClick={() => setMobileOpen(false)}
               className={navLinkClass('/dashboard/courses')}
             >
-              {t.nav.courses}
+              {locale === 'bn' ? 'কোর্সসমূহ' : 'Courses'}
             </Link>
             {user && (
               <>
@@ -142,25 +156,11 @@ export default function Navbar() {
                   {t.nav.dashboard}
                 </Link>
                 <Link
-                  href="/dashboard/students"
-                  onClick={() => setMobileOpen(false)}
-                  className={navLinkClass('/dashboard/students')}
-                >
-                  {t.nav.students}
-                </Link>
-                <Link
                   href="/dashboard/payments"
                   onClick={() => setMobileOpen(false)}
                   className={navLinkClass('/dashboard/payments')}
                 >
                   {t.nav.payments}
-                </Link>
-                <Link
-                  href="/dashboard/profile"
-                  onClick={() => setMobileOpen(false)}
-                  className={navLinkClass('/dashboard/profile')}
-                >
-                  {t.nav.profile}
                 </Link>
               </>
             )}
@@ -183,21 +183,23 @@ export default function Navbar() {
               </Link>
             )}
 
-            <div className="mt-3 border-t border-border pt-3">
+            <div className="mt-3 pt-3 flex flex-col gap-2">
               {user ? (
-                <Button variant="outline" className="w-full justify-center" onClick={handleLogout}>
-                  <LogOut className="mr-2 h-4 w-4" />
+                <Button variant="outline" className="w-full" onClick={handleLogout}>
+                  <LogOut className="h-4 w-4" />
                   {t.nav.logout}
                 </Button>
               ) : (
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   <Link href="/login" onClick={() => setMobileOpen(false)}>
                     <Button variant="outline" className="w-full">
-                      {t.nav.login}
+                      {locale === 'bn' ? 'লগ-ইন' : 'Log In'}
                     </Button>
                   </Link>
                   <Link href="/register" onClick={() => setMobileOpen(false)}>
-                    <Button className="w-full">{t.nav.register}</Button>
+                    <Button className="w-full">
+                      {locale === 'bn' ? 'রেজিস্ট্রেশন' : 'Register'}
+                    </Button>
                   </Link>
                 </div>
               )}

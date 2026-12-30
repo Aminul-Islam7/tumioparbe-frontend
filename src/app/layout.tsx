@@ -6,9 +6,9 @@ import Navbar from '@/components/shared/navbar';
 import { ClientLayout } from '@/components/providers/client-layout';
 
 export const metadata: Metadata = {
-  title: 'তুমিও পারবে | Tumio Parbe — Online Classroom & Learning Platform',
+  title: 'তুমিও পারবে | শিশু-কিশোর পারফর্মিং প্ল্যাটফর্ম',
   description:
-    'Live Google Meet classrooms, interactive recitation practice, and allowance-based tuition for students in Bangladesh.',
+    'লাইভ Google Meet ক্লাসরুম, ইন্টারঅ্যাক্টিভ আবৃত্তি অডিও স্টুডিও এবং সহজ bKash সাবস্ক্রিপশন—শিশু-কিশোরদের সৃজনশীল বিকাশের আধুনিক অনলাইন প্ল্যাটফর্ম।',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -19,19 +19,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Maven+Pro:wght@400;500;600;700;800;900&family=Noto+Serif+Bengali:wght@400;500;600;700;800;900&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         />
       </head>
       <body
-        className="h-full bg-background font-sans antialiased"
+        className="min-h-screen bg-[var(--tp-canvas)] text-[var(--tp-ink)] font-sans antialiased selection:bg-[#E6327C]/20 selection:text-[#E6327C]"
         style={
           {
-            '--font-sans': '"Maven Pro", "Noto Serif Bengali", system-ui, sans-serif',
-            '--font-bengali': '"Noto Serif Bengali", "Maven Pro", serif',
+            '--font-sans': '"Anek Bangla", "Plus Jakarta Sans", system-ui, sans-serif',
+            '--font-bengali': '"Anek Bangla", system-ui, sans-serif',
           } as React.CSSProperties
         }
       >
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
           <TouchHandler>
             <ClientLayout>
               <div className="relative flex min-h-screen flex-col">

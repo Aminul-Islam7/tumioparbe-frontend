@@ -10,28 +10,28 @@ interface LogoProps {
 
 const Logo: React.FC<LogoProps> = ({ size = 'medium', className }) => {
   const dimensions = {
-    small: { width: 40, height: 40 },
-    medium: { width: 64, height: 64 },
-    large: { width: 80, height: 80 },
+    small: { width: 38, height: 38, text: 'text-xs sm:text-sm' },
+    medium: { width: 46, height: 46, text: 'text-sm sm:text-base' },
+    large: { width: 64, height: 64, text: 'text-base sm:text-lg' },
   };
 
-  const { width, height } = dimensions[size];
+  const { width, height, text } = dimensions[size];
 
   return (
-    <Link href="/" className={cn('flex items-center gap-2 sm:gap-3 group', className)}>
+    <Link href="/" className={cn('inline-flex items-center gap-2.5 group shrink-0', className)}>
       <Image
         src="/logo.png"
-        alt="Tumio Parbe Logo"
+        alt="তুমিও পারবে লোগো"
         width={width}
         height={height}
         className="transition-transform duration-200 group-hover:scale-105 object-contain"
         priority
       />
-      <div className="flex flex-col">
-        <span className="font-bold text-sm sm:text-base md:text-lg leading-[1.15] transition-colors text-brand-400 group-hover:text-brand/90 font-bengali">
+      <div className="flex flex-col leading-[1.15]">
+        <span className={cn('font-bold text-[#C81E2B] dark:text-[#F87171]', text)}>
           শিশু-কিশোর
         </span>
-        <span className="font-bold text-sm sm:text-base md:text-lg leading-[1.15] transition-colors text-brand-400 group-hover:text-brand/90 font-bengali">
+        <span className={cn('font-bold text-[#C81E2B] dark:text-[#F87171]', text)}>
           পারফর্মিং প্ল্যাটফর্ম
         </span>
       </div>
