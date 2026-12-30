@@ -262,7 +262,7 @@ export default function ProfilePage() {
                 )}
               </div>
 
-              <Button type="submit" disabled={profileForm.formState.isSubmitting}>
+              <Button type="submit" className="w-full" disabled={profileForm.formState.isSubmitting}>
                 {profileForm.formState.isSubmitting ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
@@ -358,6 +358,7 @@ export default function ProfilePage() {
               <Button
                 type="submit"
                 variant="secondary"
+                className="w-full"
                 disabled={passwordForm.formState.isSubmitting}
               >
                 {passwordForm.formState.isSubmitting ? (
