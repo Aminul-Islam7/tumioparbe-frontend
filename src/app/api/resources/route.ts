@@ -8,9 +8,11 @@ import {
   resourceGrants,
   resourceStudentSnapshots,
   resources,
+  teacherAssignments,
 } from '@/db/schema';
 import { requireTeacher } from '@/lib/auth/rbac';
 import { deleteR2Object } from '@/lib/storage/r2';
+import { isSafeHttpUrl } from '@/lib/security';
 import { apiError, handleRouteError } from '@/lib/api/errors';
 
 const createResourceSchema = z.object({
@@ -29,11 +31,22 @@ const createResourceSchema = z.object({
       mimeType: z.string().optional(),
       fileSizeBytes: z.number().optional(),
       r2Key: z.string().optional(),
-      externalUrl: z.string().url().optional(),
+      externalUrl: z
+        .string()
+        .refine(isSafeHttpUrl, 'External URL must use http:// or https://')
+        .optional(),
       durationSeconds: z.number().int().optional(),
     })
   ),
 });
+
+async function getTeacherCourseIds(userId: string): Promise<string[]> {
+  const rows = await db
+    .select({ courseId: teacherAssignments.courseId })
+    .from(teacherAssignments)
+    .where(eq(teacherAssignments.teacherId, userId));
+  return Array.from(new Set(rows.map((r) => r.courseId)));
+}
 
 export async function GET(req: Request) {
   const guard = await requireTeacher();
@@ -42,14 +55,36 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const courseId = url.searchParams.get('courseId');
 
-  const list = courseId
-    ? await db
-        .select()
-        .from(resources)
-        .where(eq(resources.courseId, courseId))
-        .orderBy(desc(resources.publishedAt))
-        .limit(100)
-    : await db.select().from(resources).orderBy(desc(resources.publishedAt)).limit(100);
+  let list;
+  if (guard.session.user.role === 'admin') {
+    list = courseId
+      ? await db
+          .select()
+          .from(resources)
+          .where(eq(resources.courseId, courseId))
+          .orderBy(desc(resources.publishedAt))
+          .limit(100)
+      : await db.select().from(resources).orderBy(desc(resources.publishedAt)).limit(100);
+  } else {
+    const allowedCourseIds = await getTeacherCourseIds(guard.session.user.id);
+    if (allowedCourseIds.length === 0) return NextResponse.json({ resources: [] });
+    if (courseId && !allowedCourseIds.includes(courseId)) {
+      return apiError('You are not assigned to this course.', 403);
+    }
+    list = courseId
+      ? await db
+          .select()
+          .from(resources)
+          .where(eq(resources.courseId, courseId))
+          .orderBy(desc(resources.publishedAt))
+          .limit(100)
+      : await db
+          .select()
+          .from(resources)
+          .where(inArray(resources.courseId, allowedCourseIds))
+          .orderBy(desc(resources.publishedAt))
+          .limit(100);
+  }
 
   if (list.length === 0) return NextResponse.json({ resources: [] });
 
@@ -75,6 +110,13 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const data = createResourceSchema.parse(body);
+
+    if (guard.session.user.role !== 'admin') {
+      const allowedCourseIds = await getTeacherCourseIds(guard.session.user.id);
+      if (!allowedCourseIds.includes(data.courseId)) {
+        return apiError('You are not assigned to this course.', 403);
+      }
+    }
 
     const [created] = await db
       .insert(resources)
@@ -104,7 +146,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Create target grants
     const snapshotStudentIds = new Set<string>();
 
     if (data.targetType === 'course') {
@@ -178,6 +219,21 @@ export async function DELETE(req: Request) {
   const url = new URL(req.url);
   const id = url.searchParams.get('id');
   if (!id) return apiError('Resource ID required.', 400);
+
+  const [existing] = await db
+    .select({ id: resources.id, courseId: resources.courseId, createdByUserId: resources.createdByUserId })
+    .from(resources)
+    .where(eq(resources.id, id))
+    .limit(1);
+
+  if (!existing) return apiError('Resource not found.', 404);
+
+  if (guard.session.user.role !== 'admin') {
+    const allowedCourseIds = await getTeacherCourseIds(guard.session.user.id);
+    if (!allowedCourseIds.includes(existing.courseId)) {
+      return apiError('You do not have permission to delete this resource.', 403);
+    }
+  }
 
   const atts = await db
     .select({ r2Key: resourceAttachments.r2Key })

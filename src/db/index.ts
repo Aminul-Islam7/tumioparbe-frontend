@@ -1,22 +1,43 @@
-import { neon, Pool } from '@neondatabase/serverless';
-import { drizzle as drizzleHttp } from 'drizzle-orm/neon-http';
-import { drizzle as drizzleServerless } from 'drizzle-orm/neon-serverless';
+import { Pool as NeonPool, neonConfig } from '@neondatabase/serverless';
+import { drizzle as drizzleNeon } from 'drizzle-orm/neon-serverless';
+import { Pool as PgPool } from 'pg';
+import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
+import ws from 'ws';
 import * as schema from './schema';
 
 const connectionString =
-    process.env.DATABASE_URL || 'postgresql://placeholder:placeholder@localhost:5432/tumioparbe';
+  process.env.DATABASE_URL?.trim() ||
+  'postgresql://placeholder:placeholder@localhost:5432/tumioparbe';
 
-/**
- * Primary Neon WebSocket Pool client supporting interactive PostgreSQL transactions (`db.transaction`).
- * Used for payment fulfillment, enrollment creation, and atomic Meet session locks.
- */
-const pool = new Pool({ connectionString });
-export const db = drizzleServerless(pool, { schema });
+const isLocalPostgres =
+  connectionString.includes('localhost') ||
+  connectionString.includes('127.0.0.1') ||
+  connectionString.includes('::1');
 
-/**
- * Lightweight Neon HTTP client for fast single-shot reads (optional helper).
- */
-const sqlClient = neon(connectionString);
-export const dbHttp = drizzleHttp(sqlClient, { schema });
+function createDb() {
+  if (isLocalPostgres) {
+    const pgPool = new PgPool({ connectionString });
+    return drizzlePg(pgPool, { schema });
+  }
+
+  // Configure WebSocket constructor for Node.js < 22 environments (Vercel/Node 18-20)
+  if (typeof globalThis.WebSocket === 'undefined') {
+    neonConfig.webSocketConstructor = ws;
+  }
+
+  const neonPool = new NeonPool({ connectionString });
+  return drizzleNeon(neonPool, { schema });
+}
+
+// Reuse a single Drizzle instance across Next.js hot reloads in development
+const globalForDb = globalThis as unknown as {
+  __tpDb?: ReturnType<typeof createDb>;
+};
+
+export const db = globalForDb.__tpDb ?? createDb();
+
+if (process.env.NODE_ENV !== 'production') {
+  globalForDb.__tpDb = db;
+}
 
 export type Database = typeof db;

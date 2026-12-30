@@ -4,6 +4,7 @@ import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import { db } from '@/db';
 import { otpCodes } from '@/db/schema';
 import { otpVerifySchema } from '@/lib/validators/auth';
+import { timingSafeEqualHex } from '@/lib/security';
 import { apiError, handleRouteError } from '@/lib/api/errors';
 
 const MAX_ATTEMPTS = 5;
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
     }
 
     const codeHash = crypto.createHash('sha256').update(code).digest('hex');
-    if (codeHash !== latest.codeHash) {
+    if (!timingSafeEqualHex(codeHash, latest.codeHash)) {
       await db
         .update(otpCodes)
         .set({ attempts: latest.attempts + 1 })

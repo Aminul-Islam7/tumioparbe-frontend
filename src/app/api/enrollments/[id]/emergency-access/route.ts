@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { accessGrants, enrollments, students } from '@/db/schema';
 import { requireUser } from '@/lib/auth/rbac';
@@ -48,7 +48,8 @@ export async function POST(
   const now = new Date();
   const emergencyEndsAt = new Date(now.getTime() + TWENTY_FOUR_HOURS_MS);
 
-  await db
+  // Atomic conditional update to prevent concurrent double-activation
+  const updated = await db
     .update(enrollments)
     .set({
       emergencyUsedForCycle: true,
@@ -56,7 +57,17 @@ export async function POST(
       pendingDeductionDays: (row.enrollment.pendingDeductionDays || 0) + 1,
       updatedAt: now,
     })
-    .where(eq(enrollments.id, row.enrollment.id));
+    .where(
+      and(
+        eq(enrollments.id, row.enrollment.id),
+        eq(enrollments.emergencyUsedForCycle, false)
+      )
+    )
+    .returning({ id: enrollments.id });
+
+  if (updated.length === 0) {
+    return apiError('Emergency 24-hour access has already been activated.', 409);
+  }
 
   await db.insert(accessGrants).values({
     targetType: 'enrollment',

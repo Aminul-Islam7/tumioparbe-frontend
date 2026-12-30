@@ -11,12 +11,22 @@ import {
   revokeAllUserSessions,
 } from '@/lib/auth/session';
 import { extractClientIp, logActivity } from '@/lib/activity';
+import { checkRateLimit } from '@/lib/security';
 import { apiError, handleRouteError } from '@/lib/api/errors';
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
     const { phone, password, forceLogoutOthers } = loginSchema.parse(body);
+
+    const ipAddress = extractClientIp(req.headers);
+    const limit = checkRateLimit(`login:${ipAddress || 'unknown'}:${phone}`, 10, 15 * 60 * 1000);
+    if (!limit.allowed) {
+      return apiError(
+        `Too many login attempts. Please try again in ${Math.ceil(limit.retryAfterSeconds / 60)} minutes.`,
+        429
+      );
+    }
 
     const [user] = await db
       .select()
@@ -43,7 +53,6 @@ export async function POST(req: Request) {
       return apiError('Invalid phone number or password.', 401);
     }
 
-    // Enforce concurrent device limit (2 for parents/self-learners, unlimited for teachers/admins)
     const maxDevices = await getEffectiveDeviceLimit({
       role: user.role,
       maxDevices: user.maxDevices,
@@ -72,7 +81,6 @@ export async function POST(req: Request) {
       }
     }
 
-    const ipAddress = extractClientIp(req.headers);
     const userAgent = req.headers.get('user-agent');
     await createSessionForUser({ userId: user.id, ipAddress, userAgent });
 

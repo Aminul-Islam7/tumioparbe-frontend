@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { db } from '@/db';
 import { paymentEvents, payments } from '@/db/schema';
 import { executeBkashPayment } from '@/lib/payments/bkash';
@@ -26,11 +26,18 @@ export async function GET(req: Request) {
     return NextResponse.redirect(`${origin}/payment/failure?reason=not_found`);
   }
 
+  // Idempotency guard: never let a replayed cancel/failure callback overwrite a completed payment
+  if (payment.status === 'completed') {
+    return NextResponse.redirect(
+      `${origin}/payment/success?receipt=${encodeURIComponent(payment.receiptNumber)}`
+    );
+  }
+
   if (status === 'cancel') {
     await db
       .update(payments)
       .set({ status: 'cancelled', updatedAt: new Date() })
-      .where(eq(payments.id, payment.id));
+      .where(and(eq(payments.id, payment.id), ne(payments.status, 'completed')));
     await db.insert(paymentEvents).values({
       paymentId: payment.id,
       eventType: 'bkash_callback_cancel',
@@ -45,7 +52,7 @@ export async function GET(req: Request) {
     await db
       .update(payments)
       .set({ status: 'failed', updatedAt: new Date() })
-      .where(eq(payments.id, payment.id));
+      .where(and(eq(payments.id, payment.id), ne(payments.status, 'completed')));
     await db.insert(paymentEvents).values({
       paymentId: payment.id,
       eventType: 'bkash_callback_failure',
@@ -56,7 +63,6 @@ export async function GET(req: Request) {
     );
   }
 
-  // Execute payment
   try {
     const execRes = await executeBkashPayment(paymentID);
     await db.insert(paymentEvents).values({
@@ -82,7 +88,6 @@ export async function GET(req: Request) {
       );
     }
 
-    // Attempt recovery in case execute timed out or returned ambiguous status
     const rec = await recoverBkashPayment(payment.id, payment.userId);
     if (rec.status === 'recovered' || rec.status === 'already_completed') {
       return NextResponse.redirect(
@@ -93,7 +98,7 @@ export async function GET(req: Request) {
     await db
       .update(payments)
       .set({ status: 'failed', updatedAt: new Date() })
-      .where(eq(payments.id, payment.id));
+      .where(and(eq(payments.id, payment.id), ne(payments.status, 'completed')));
 
     return NextResponse.redirect(
       `${origin}/payment/failure?receipt=${encodeURIComponent(payment.receiptNumber)}`

@@ -10,6 +10,7 @@ import { createSessionForUser } from '@/lib/auth/session';
 import { sendSms } from '@/lib/sms/greenweb';
 import { sendTransactionalEmail } from '@/lib/email/resend';
 import { extractClientIp, logActivity } from '@/lib/activity';
+import { timingSafeEqualHex } from '@/lib/security';
 import { apiError, handleRouteError } from '@/lib/api/errors';
 
 export async function POST(req: Request) {
@@ -17,7 +18,6 @@ export async function POST(req: Request) {
     const body = await req.json();
     const data = registerSchema.parse(body);
 
-    // 1. Check duplicate phone
     const [existing] = await db
       .select({ id: users.id })
       .from(users)
@@ -28,7 +28,6 @@ export async function POST(req: Request) {
       return apiError('An account with this phone number already exists.', 409);
     }
 
-    // 2. Verify OTP
     const now = new Date();
     const [otp] = await db
       .select()
@@ -49,7 +48,7 @@ export async function POST(req: Request) {
     }
 
     const codeHash = crypto.createHash('sha256').update(data.otpCode).digest('hex');
-    if (codeHash !== otp.codeHash) {
+    if (!timingSafeEqualHex(codeHash, otp.codeHash)) {
       await db
         .update(otpCodes)
         .set({ attempts: otp.attempts + 1 })
@@ -57,10 +56,17 @@ export async function POST(req: Request) {
       return apiError('Incorrect OTP code.', 400);
     }
 
-    // Mark OTP used
-    await db.update(otpCodes).set({ verifiedAt: now }).where(eq(otpCodes.id, otp.id));
+    // Atomically claim the OTP so concurrent requests cannot reuse it
+    const claimed = await db
+      .update(otpCodes)
+      .set({ verifiedAt: now })
+      .where(and(eq(otpCodes.id, otp.id), isNull(otpCodes.verifiedAt)))
+      .returning({ id: otpCodes.id });
 
-    // 3. Create user + credential account
+    if (claimed.length === 0) {
+      return apiError('This OTP has already been used. Please request a new code.', 400);
+    }
+
     const userId = crypto.randomUUID();
     const passwordHash = await hashPassword(data.password);
 
@@ -89,7 +95,6 @@ export async function POST(req: Request) {
       password: passwordHash,
     });
 
-    // 4. Create student profile (hidden self profile for self-learner, or first child if provided)
     if (data.accountType === 'self') {
       await db.insert(students).values({
         parentId: userId,
@@ -108,12 +113,10 @@ export async function POST(req: Request) {
       });
     }
 
-    // 5. Create session
     const ipAddress = extractClientIp(req.headers);
     const userAgent = req.headers.get('user-agent');
     await createSessionForUser({ userId, ipAddress, userAgent });
 
-    // 6. Welcome SMS (Decision 5A: plaintext password in SMS, masked as ******** in sms_logs)
     void sendSms({
       to: data.phone,
       templateKey: 'welcome_credentials',
@@ -125,7 +128,6 @@ export async function POST(req: Request) {
       maskSecrets: [data.password],
     });
 
-    // 7. Welcome Email (NEVER includes password)
     if (data.contactEmail) {
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://tumioparbe.com';
       void sendTransactionalEmail({

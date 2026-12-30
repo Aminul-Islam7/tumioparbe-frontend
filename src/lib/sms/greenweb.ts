@@ -9,10 +9,11 @@ export interface SendSmsOptions {
   to: string | string[];
   message?: string;
   templateKey?: string;
+  fallbackMessage?: string;
   variables?: Record<string, string | number>;
   /**
-   * Any sensitive strings (e.g., plaintext passwords) that MUST be sent in the
-   * actual SMS payload (Decision 5A) but masked as ******** before saving to sms_logs.
+   * Any sensitive strings (e.g., plaintext passwords) sent in the actual SMS payload
+   * that MUST be masked as ******** before saving to sms_logs.
    */
   maskSecrets?: string[];
   sentByUserId?: string | null;
@@ -27,7 +28,7 @@ export interface SendSmsResult {
 export function normalizeBdPhone(raw: string): string {
   const digits = raw.replace(/\D/g, '');
   if (digits.startsWith('880') && digits.length === 13) {
-    return digits.slice(2); // 01XXXXXXXXX
+    return digits.slice(2);
   }
   if (digits.startsWith('1') && digits.length === 10) {
     return `0${digits}`;
@@ -72,10 +73,12 @@ export async function sendSms(options: SendSmsOptions): Promise<SendSmsResult> {
     return { success: false, status: 'failed', error: 'No valid BD phone number provided.' };
   }
 
-  // Load settings
   const [settings] = await db.select().from(systemSettings).limit(1);
-  const smsEnabled = settings ? settings.smsEnabled : true;
-  const costPerUnit = settings ? Number(settings.smsRateBdt) || DEFAULT_COST_PER_UNIT : DEFAULT_COST_PER_UNIT;
+  const envSmsDisabled = process.env.SMS_ENABLED?.trim().toLowerCase() === 'false';
+  const smsEnabled = !envSmsDisabled && (settings ? settings.smsEnabled : true);
+  const costPerUnit = settings
+    ? Number(settings.smsRateBdt) || DEFAULT_COST_PER_UNIT
+    : DEFAULT_COST_PER_UNIT;
 
   let finalMessage = options.message ?? '';
   if (!finalMessage && options.templateKey) {
@@ -85,10 +88,13 @@ export async function sendSms(options: SendSmsOptions): Promise<SendSmsResult> {
       .where(eq(smsTemplates.key, options.templateKey))
       .limit(1);
 
-    if (!tpl || !tpl.isActive) {
+    if (tpl && tpl.isActive) {
+      finalMessage = interpolateTemplate(tpl.body, options.variables);
+    } else if (options.fallbackMessage) {
+      finalMessage = interpolateTemplate(options.fallbackMessage, options.variables);
+    } else {
       return { success: false, status: 'disabled', error: 'SMS template is inactive or missing.' };
     }
-    finalMessage = interpolateTemplate(tpl.body, options.variables);
   }
 
   if (!finalMessage.trim()) {
@@ -100,7 +106,7 @@ export async function sendSms(options: SendSmsOptions): Promise<SendSmsResult> {
   const totalCost = (recipients.length * parts * costPerUnit).toFixed(2);
   const phoneSummary = recipients.join(',');
 
-  const token = process.env.GREENWEB_API_TOKEN;
+  const token = (process.env.GREENWEB_API_TOKEN || '').trim();
   if (!smsEnabled || !token) {
     await db.insert(smsLogs).values({
       phoneNumber: phoneSummary,
@@ -110,7 +116,9 @@ export async function sendSms(options: SendSmsOptions): Promise<SendSmsResult> {
       recipientCount: recipients.length,
       costPerUnit: costPerUnit.toFixed(2),
       totalCost: '0.00',
-      apiResponse: { reason: !smsEnabled ? 'sms_disabled_in_settings' : 'missing_greenweb_token' },
+      apiResponse: {
+        reason: !smsEnabled ? 'sms_disabled' : 'missing_greenweb_token',
+      },
       sentByUserId: options.sentByUserId ?? null,
     });
     return {

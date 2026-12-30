@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
-import { paymentEvents, paymentItems, payments, students } from '@/db/schema';
+import { enrollments, paymentEvents, paymentItems, payments, students } from '@/db/schema';
 import { requireUser } from '@/lib/auth/rbac';
 import {
   calculateEnrollmentPricing,
@@ -34,7 +34,7 @@ const initiateSchema = z.discriminatedUnion('purpose', [
   }),
   z.object({
     purpose: z.literal('custom_payment'),
-    amount: z.coerce.number().min(1),
+    amount: z.coerce.number().min(1).max(500000),
     customNote: z.string().trim().min(2).max(300),
   }),
 ]);
@@ -95,6 +95,17 @@ export async function POST(req: Request) {
         annualFeeYear: pricing.annualFeeYear,
       };
     } else if (parsed.purpose === 'course_renewal') {
+      const [enrRow] = await db
+        .select({ parentId: students.parentId })
+        .from(enrollments)
+        .innerJoin(students, eq(enrollments.studentId, students.id))
+        .where(eq(enrollments.id, parsed.enrollmentId))
+        .limit(1);
+
+      if (!enrRow || (enrRow.parentId !== user.id && user.role !== 'admin')) {
+        return apiError('Enrollment not found.', 404);
+      }
+
       const pricing = await calculateRenewalPricing({
         enrollmentId: parsed.enrollmentId,
         couponCode: parsed.couponCode,
@@ -110,6 +121,17 @@ export async function POST(req: Request) {
         annualFeeYear: pricing.annualFeeYear,
       };
     } else if (parsed.purpose === 'membership') {
+      if (parsed.studentId) {
+        const [student] = await db
+          .select({ parentId: students.parentId })
+          .from(students)
+          .where(eq(students.id, parsed.studentId))
+          .limit(1);
+        if (!student || (student.parentId !== user.id && user.role !== 'admin')) {
+          return apiError('Selected student not found.', 404);
+        }
+      }
+
       const pricing = await calculateMembershipPricing({
         planId: parsed.planId,
         couponCode: parsed.couponCode,
@@ -176,7 +198,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Free / 100% coupon checkout fulfills immediately
     if (total === 0) {
       await fulfillPayment(payment.id, user.id);
       return NextResponse.json({
@@ -195,9 +216,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const appUrl =
-      process.env.NEXT_PUBLIC_APP_URL ||
-      new URL(req.url).origin;
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
     const callbackURL = `${appUrl}/api/payments/bkash/callback`;
 
     const bkashRes = await createBkashPayment({

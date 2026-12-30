@@ -19,7 +19,6 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { phone, purpose } = otpRequestSchema.parse(body);
 
-    // Check account existence based on purpose
     const [existingUser] = await db
       .select({ id: users.id })
       .from(users)
@@ -34,7 +33,6 @@ export async function POST(req: Request) {
       return apiError('No account found with this phone number.', 404);
     }
 
-    // Cooldown check (60s)
     const cooldownSince = new Date(Date.now() - COOLDOWN_SECONDS * 1000);
     const [recent] = await db
       .select({ id: otpCodes.id, createdAt: otpCodes.createdAt })
@@ -66,6 +64,7 @@ export async function POST(req: Request) {
     const smsRes = await sendSms({
       to: phone,
       templateKey: 'otp_verification',
+      fallbackMessage: 'Your Tumio Parbe verification code is {{otp}}. Valid for {{minutes}} minutes.',
       variables: {
         otp: code,
         minutes: OTP_TTL_MINUTES,
@@ -77,13 +76,12 @@ export async function POST(req: Request) {
       return apiError('Unable to send OTP right now. Please try again shortly.', 502);
     }
 
+    const isNonProd = process.env.NODE_ENV !== 'production';
     return NextResponse.json({
       success: true,
       expiresInSeconds: OTP_TTL_MINUTES * 60,
-      // In local dev without Greenweb token, surface hint only in non-production
-      ...(process.env.NODE_ENV !== 'production' && smsRes.status === 'disabled'
-        ? { devOtp: code }
-        : {}),
+      smsStatus: smsRes.status,
+      ...(isNonProd && smsRes.status === 'disabled' ? { devOtp: code } : {}),
     });
   } catch (err) {
     return handleRouteError(err, 'Could not send verification code.');
