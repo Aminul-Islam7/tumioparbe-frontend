@@ -334,7 +334,7 @@ export function PortalShell({
               {user && (
                 <Link
                   href={profileHref}
-                  className="flex items-center gap-2 rounded-full bg-[var(--tp-surface-subtle)] py-1 pl-1 pr-1 transition-opacity hover:opacity-90 sm:pr-3"
+                  className="hidden items-center gap-2 rounded-full bg-[var(--tp-surface-subtle)] py-1 pl-1 pr-3 transition-opacity hover:opacity-90 md:flex"
                 >
                   <span
                     className={cn(
