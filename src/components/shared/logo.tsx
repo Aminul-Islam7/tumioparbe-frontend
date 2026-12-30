@@ -5,10 +5,11 @@ import { cn } from '@/lib/utils';
 
 interface LogoProps {
   size?: 'small' | 'medium' | 'large';
+  showTagline?: boolean;
   className?: string;
 }
 
-const Logo: React.FC<LogoProps> = ({ size = 'medium', className }) => {
+const Logo: React.FC<LogoProps> = ({ size = 'medium', showTagline = false, className }) => {
   const dimensions = {
     small: { width: 38, height: 38, text: 'text-xs sm:text-sm' },
     medium: { width: 46, height: 46, text: 'text-sm sm:text-base' },
@@ -27,14 +28,16 @@ const Logo: React.FC<LogoProps> = ({ size = 'medium', className }) => {
         className="transition-transform duration-200 group-hover:scale-105 object-contain"
         priority
       />
-      <div className="flex flex-col leading-[1.15]">
-        <span className={cn('font-bold text-[#C81E2B] dark:text-[#F87171]', text)}>
-          শিশু-কিশোর
-        </span>
-        <span className={cn('font-bold text-[#C81E2B] dark:text-[#F87171]', text)}>
-          পারফর্মিং প্ল্যাটফর্ম
-        </span>
-      </div>
+      {showTagline && (
+        <div className="flex flex-col leading-[1.15]">
+          <span className={cn('font-bold text-[#C81E2B] dark:text-[#F87171]', text)}>
+            শিশু-কিশোর
+          </span>
+          <span className={cn('font-bold text-[#C81E2B] dark:text-[#F87171]', text)}>
+            পারফর্মিং প্ল্যাটফর্ম
+          </span>
+        </div>
+      )}
     </Link>
   );
 };

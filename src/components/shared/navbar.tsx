@@ -143,7 +143,7 @@ export default function Navbar() {
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--tp-surface-subtle)] text-[var(--tp-ink)]"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-[var(--tp-ink)] transition-colors hover:bg-[var(--tp-surface-subtle)]"
             aria-label="Open Menu"
           >
             <Menu className="h-5 w-5" />
