@@ -112,10 +112,19 @@ export default function Navbar() {
           {!loading && user ? (
             <UserMenu />
           ) : !loading ? (
-            <Link href="/login">
-              <Button variant="outline" size="sm" className="rounded-full px-5 font-semibold">
-                {locale === 'bn' ? 'লগ-ইন' : 'Log In'}
-              </Button>
+            <Link href={pathname === '/login' ? '/register' : '/login'}>
+              <button
+                type="button"
+                className="inline-flex h-9 items-center justify-center rounded-full bg-slate-900 px-5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+              >
+                {pathname === '/login'
+                  ? locale === 'bn'
+                    ? 'রেজিস্ট্রেশন'
+                    : 'Register'
+                  : locale === 'bn'
+                    ? 'লগ-ইন'
+                    : 'Log In'}
+              </button>
             </Link>
           ) : null}
         </div>
@@ -261,10 +270,22 @@ export default function Navbar() {
                 </button>
               </div>
             ) : (
-              <Link href="/login" onClick={() => setMobileOpen(false)}>
-                <Button variant="outline" className="h-11 w-full rounded-full font-semibold">
-                  {locale === 'bn' ? 'লগ-ইন' : 'Log In'}
-                </Button>
+              <Link
+                href={pathname === '/login' ? '/register' : '/login'}
+                onClick={() => setMobileOpen(false)}
+              >
+                <button
+                  type="button"
+                  className="flex h-11 w-full items-center justify-center rounded-full bg-slate-900 text-sm font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+                >
+                  {pathname === '/login'
+                    ? locale === 'bn'
+                      ? 'রেজিস্ট্রেশন'
+                      : 'Register'
+                    : locale === 'bn'
+                      ? 'লগ-ইন'
+                      : 'Log In'}
+                </button>
               </Link>
             )}
           </SheetFooter>
