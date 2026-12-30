@@ -54,7 +54,7 @@ async function run() {
     });
     assert.equal(res.status, 200);
     const data = await res.json();
-    assert.equal(data.ok, true);
+    assert.equal(data.success, true);
     assert.match(String(data.devOtp), /^\d{6}$/);
     devOtp = String(data.devOtp);
   });
@@ -127,7 +127,7 @@ async function run() {
   });
 
   await test('Unauthenticated requests are blocked (401) from protected endpoints', async () => {
-    const dashRes = await fetch(`${BASE}/api/dashboard/overview`);
+    const dashRes = await fetch(`${BASE}/api/students`);
     assert.equal(dashRes.status, 401);
   });
 

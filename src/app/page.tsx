@@ -26,15 +26,16 @@ import { useI18n } from '@/i18n/provider';
 
 interface PublicCourse {
   id: string;
-  title: string;
-  titleBn: string | null;
+  name: string;
+  nameBn: string | null;
   description: string | null;
-  tuitionFeeBdt: number;
-  admissionFeeBdt: number;
+  descriptionBn: string | null;
+  tuitionFee: string | number;
+  admissionFee: string | number;
   allowanceDays: number;
   annualFeeEnabled: boolean;
-  annualFeeBdt: number;
-  batches: Array<{ id: string; name: string; status: string }>;
+  annualFeeAmount: string | number;
+  batches: Array<{ id: string; name: string; isVisible?: boolean }>;
 }
 
 export default function HomePage() {
@@ -345,7 +346,10 @@ export default function HomePage() {
             ) : (
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {courses.map((course, idx) => {
-                  const openBatches = (course.batches ?? []).filter((b) => b.status === 'active');
+                  const openBatches = (course.batches ?? []).filter((b) => b.isVisible !== false);
+                  const tuition = Number(course.tuitionFee || 0);
+                  const admission = Number(course.admissionFee || 0);
+                  const annual = Number(course.annualFeeAmount || 0);
                   const accentBar = courseAccents[idx % courseAccents.length];
                   return (
                     <div
@@ -368,12 +372,12 @@ export default function HomePage() {
                           </div>
 
                           <h3 className="text-lg font-extrabold text-[var(--tp-ink)]">
-                            {locale === 'bn' && course.titleBn ? course.titleBn : course.title}
+                            {locale === 'bn' && course.nameBn ? course.nameBn : course.name}
                           </h3>
 
-                          {course.description && (
+                          {(locale === 'bn' && course.descriptionBn ? course.descriptionBn : course.description) && (
                             <p className="line-clamp-3 text-sm leading-relaxed text-[var(--tp-ink-muted)]">
-                              {course.description}
+                              {locale === 'bn' && course.descriptionBn ? course.descriptionBn : course.description}
                             </p>
                           )}
                         </div>
@@ -386,21 +390,21 @@ export default function HomePage() {
                               {locale === 'bn' ? 'টিউশন ফি' : 'Tuition Fee'}
                             </span>
                             <span className="text-base font-extrabold text-[var(--tp-ink)]">
-                              ৳{course.tuitionFeeBdt.toLocaleString()}
+                              ৳{tuition.toLocaleString()}
                             </span>
                           </div>
-                          {course.admissionFeeBdt > 0 && (
+                          {admission > 0 && (
                             <div className="flex items-center justify-between text-xs text-[var(--tp-ink-muted)]">
                               <span>{locale === 'bn' ? 'ভর্তি ফি (এককালীন)' : 'Admission Fee (one-time)'}</span>
-                              <span className="font-semibold">৳{course.admissionFeeBdt.toLocaleString()}</span>
+                              <span className="font-semibold">৳{admission.toLocaleString()}</span>
                             </div>
                           )}
-                          {course.annualFeeEnabled && course.annualFeeBdt > 0 && (
+                          {course.annualFeeEnabled && annual > 0 && (
                             <div className="flex items-center justify-between text-xs text-[var(--tp-ink-muted)]">
                               <span>
                                 {locale === 'bn' ? 'বার্ষিক সেশন ফি' : 'Annual Session Fee'}
                               </span>
-                              <span className="font-semibold">৳{course.annualFeeBdt.toLocaleString()}/yr</span>
+                              <span className="font-semibold">৳{annual.toLocaleString()}/yr</span>
                             </div>
                           )}
                         </div>
