@@ -156,7 +156,7 @@ export default function AdminPaymentsPage() {
           Reconcile Stale
         </Button>
 
-        <Button size="sm" className="rounded-full bg-emerald-600 text-white hover:bg-emerald-700 font-bold" onClick={() => setManualOpen(true)}>
+        <Button size="sm" className="rounded-full bg-emerald-600 text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-700 font-bold" onClick={() => setManualOpen(true)}>
           <Plus className="mr-1.5 h-3.5 w-3.5" /> Record Manual
         </Button>
       </div>
@@ -312,7 +312,7 @@ export default function AdminPaymentsPage() {
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setManualOpen(false)}>Cancel</Button>
-              <Button type="submit" className="rounded-full bg-emerald-600 text-white hover:bg-emerald-700 font-bold">
+              <Button type="submit" className="rounded-full bg-emerald-600 text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-700 font-bold">
                 Record Payment
               </Button>
             </DialogFooter>

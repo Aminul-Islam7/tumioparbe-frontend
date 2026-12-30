@@ -265,7 +265,7 @@ export default function TeacherResourcesPage() {
             <label className="flex items-center gap-2 text-xs font-semibold">
               <Switch checked={allowDownload} onCheckedChange={setAllowDownload} /> Allow Download
             </label>
-            <Button type="submit" disabled={uploading} className="rounded-full bg-sky-500 text-white hover:bg-sky-600 font-bold">
+            <Button type="submit" disabled={uploading} className="rounded-full bg-sky-500 text-white shadow-md shadow-sky-500/25 hover:bg-sky-600 font-bold">
               {uploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Publish Resource
             </Button>

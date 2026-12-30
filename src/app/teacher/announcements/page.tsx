@@ -100,7 +100,7 @@ export default function TeacherAnnouncementsPage() {
           <Label>Message *</Label>
           <Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write notice for this batch..." required />
         </div>
-        <Button type="submit" disabled={posting} className="rounded-full bg-emerald-600 text-white hover:bg-emerald-700 font-bold px-7">
+        <Button type="submit" disabled={posting} className="rounded-full bg-emerald-600 text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-700 font-bold px-7">
           {posting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
           Publish Notice
         </Button>

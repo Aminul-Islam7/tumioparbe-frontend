@@ -582,7 +582,7 @@ export default function AdminUserDetailPage() {
               <Button type="button" variant="outline" onClick={() => setChildOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" className="bg-purple-600 text-white hover:bg-purple-700">
+              <Button type="submit" className="bg-purple-600 text-white shadow-md shadow-purple-500/25 hover:bg-purple-700">
                 Add Child
               </Button>
             </DialogFooter>

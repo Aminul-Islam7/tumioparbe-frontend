@@ -271,7 +271,7 @@ export default function AdminCouponsPage() {
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
-              <Button type="submit" className="rounded-full bg-amber-600 text-white hover:bg-amber-700 font-bold">
+              <Button type="submit" className="rounded-full bg-amber-600 text-white shadow-md shadow-amber-500/25 hover:bg-amber-700 font-bold">
                 Save Coupon
               </Button>
             </DialogFooter>

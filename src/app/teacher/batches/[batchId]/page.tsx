@@ -165,7 +165,7 @@ export default function TeacherBatchDetailPage() {
                 </Button>
               </>
             ) : (
-              <Button className="rounded-full bg-sky-500 text-white hover:bg-sky-600 font-bold" onClick={startExtra}>
+              <Button className="rounded-full bg-sky-500 text-white shadow-md shadow-sky-500/25 hover:bg-sky-600 font-bold" onClick={startExtra}>
                 <Play className="mr-1.5 h-4 w-4" /> Start Extra Class
               </Button>
             )}
