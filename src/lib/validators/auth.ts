@@ -20,7 +20,17 @@ const optionalEmailSchema = z
   .optional()
   .or(z.literal(''));
 
-const optionalFacebookUrlSchema = z
+const ALLOWED_FB_HOSTS = new Set([
+  'facebook.com',
+  'www.facebook.com',
+  'm.facebook.com',
+  'mbasic.facebook.com',
+  'web.facebook.com',
+  'fb.com',
+  'www.fb.com',
+]);
+
+export const optionalFacebookUrlSchema = z
   .string()
   .trim()
   .max(250, 'Facebook URL is too long.')
@@ -29,12 +39,17 @@ const optionalFacebookUrlSchema = z
       if (!val) return true;
       try {
         const parsed = new URL(val.startsWith('http') ? val : `https://${val}`);
-        return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+        const host = parsed.hostname.toLowerCase();
+        return ALLOWED_FB_HOSTS.has(host) && parsed.pathname.length > 1;
       } catch {
         return false;
       }
     },
-    { message: 'Enter a valid Facebook profile URL (e.g. https://facebook.com/username).' }
+    {
+      message:
+        'Enter a valid facebook.com profile URL (e.g. https://facebook.com/your.username).',
+    }
   )
   .transform((val) => {
     if (!val) return '';
