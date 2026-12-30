@@ -4,13 +4,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  BookOpen,
   ChevronDown,
   CreditCard,
+  Crown,
   GraduationCap,
   LayoutDashboard,
   LogOut,
   ShieldCheck,
   UserCircle,
+  Users,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useI18n } from '@/i18n/provider';
@@ -102,7 +105,7 @@ export function UserMenu({
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full z-50 mt-2 w-64 origin-top-right overflow-hidden rounded-2xl bg-[var(--tp-surface)]/95 shadow-[0_12px_40px_rgba(15,23,42,0.14)] backdrop-blur-xl dark:shadow-[0_16px_48px_rgba(0,0,0,0.55)]"
+          className="absolute right-0 top-full z-50 mt-2 w-64 origin-top-right overflow-hidden rounded-2xl bg-white/90 shadow-[0_12px_40px_rgba(15,23,42,0.14)] backdrop-blur-xl dark:bg-slate-900/90 dark:shadow-[0_16px_48px_rgba(0,0,0,0.55)]"
         >
           {/* Header */}
           <div className="flex items-center gap-3 px-4 py-3.5">
@@ -129,6 +132,15 @@ export function UserMenu({
               <span>{t.nav.dashboard}</span>
             </Link>
             <Link
+              href="/dashboard/courses"
+              onClick={() => setOpen(false)}
+              className={itemClass}
+              role="menuitem"
+            >
+              <BookOpen className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
+              <span>{t.nav.courses}</span>
+            </Link>
+            <Link
               href="/dashboard/payments"
               onClick={() => setOpen(false)}
               className={itemClass}
@@ -136,6 +148,24 @@ export function UserMenu({
             >
               <CreditCard className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
               <span>{t.nav.payments}</span>
+            </Link>
+            <Link
+              href="/dashboard/students"
+              onClick={() => setOpen(false)}
+              className={itemClass}
+              role="menuitem"
+            >
+              <Users className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
+              <span>{t.nav.students}</span>
+            </Link>
+            <Link
+              href="/dashboard/memberships"
+              onClick={() => setOpen(false)}
+              className={itemClass}
+              role="menuitem"
+            >
+              <Crown className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
+              <span>{t.nav.memberships}</span>
             </Link>
             <Link href={profileHref} onClick={() => setOpen(false)} className={itemClass} role="menuitem">
               <UserCircle className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
