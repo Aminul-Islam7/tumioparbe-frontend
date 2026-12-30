@@ -3,13 +3,27 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LogOut, Menu, X, GraduationCap, ShieldCheck, LayoutDashboard } from 'lucide-react';
+import {
+  GraduationCap,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  ShieldCheck,
+  UserCircle,
+} from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useI18n } from '@/i18n/provider';
 import Logo from '@/components/shared/logo';
 import LightDarkSwitch from '@/components/shared/light-dark-switch';
 import { LanguageSwitch } from '@/components/shared/language-switch';
 import { Button } from '@/components/ui/button';
+import {
+  Sheet,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 
 export default function Navbar() {
@@ -19,7 +33,6 @@ export default function Navbar() {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Hide global top navbar inside dashboard/teacher/admin shells that have their own header + sidebar
   if (
     pathname?.startsWith('/dashboard') ||
     pathname?.startsWith('/teacher') ||
@@ -41,6 +54,14 @@ export default function Navbar() {
       pathname === href || (href !== '/' && pathname?.startsWith(`${href}/`))
         ? 'bg-[var(--tp-cta-soft)] text-[var(--tp-cta)]'
         : 'text-[var(--tp-ink-muted)] hover:text-[var(--tp-ink)] hover:bg-[var(--tp-surface-subtle)]'
+    );
+
+  const mobileLinkClass = (href: string) =>
+    cn(
+      'flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors',
+      pathname === href || (href !== '/' && pathname?.startsWith(`${href}/`))
+        ? 'bg-[var(--tp-cta-soft)] text-[var(--tp-cta)]'
+        : 'text-[var(--tp-ink-muted)] hover:bg-[var(--tp-surface-subtle)] hover:text-[var(--tp-ink)]'
     );
 
   return (
@@ -88,7 +109,7 @@ export default function Navbar() {
           )}
         </nav>
 
-        {/* Right Controls: Theme Toggle + Language + Auth */}
+        {/* Desktop Right Controls */}
         <div className="hidden items-center gap-2.5 md:flex">
           <LightDarkSwitch />
           <LanguageSwitch />
@@ -127,133 +148,114 @@ export default function Navbar() {
           <LanguageSwitch />
           <button
             type="button"
-            onClick={() => setMobileOpen((o) => !o)}
+            onClick={() => setMobileOpen(true)}
             className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--tp-surface-subtle)] text-[var(--tp-ink)]"
-            aria-label="Toggle Menu"
+            aria-label="Open Menu"
           >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            <Menu className="h-5 w-5" />
           </button>
         </div>
       </div>
 
-      {/* Mobile Right-Side Nav Sheet */}
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-sm md:hidden"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
-      <aside
-        aria-hidden={!mobileOpen}
-        className={cn(
-          'fixed inset-y-0 right-0 z-50 flex w-72 flex-col bg-[var(--tp-surface)] p-5 shadow-2xl transition-transform duration-300 ease-out md:hidden',
-          mobileOpen ? 'translate-x-0' : 'translate-x-full pointer-events-none'
-        )}
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <Logo size="small" />
-          <button
-            type="button"
-            onClick={() => setMobileOpen(false)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--tp-surface-subtle)] text-[var(--tp-ink)]"
-            aria-label="Close Menu"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+      {/* Mobile Right-Side Sheet (Portal-rendered via Base UI Dialog) */}
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+        <SheetContent side="right">
+          <SheetHeader>
+            <SheetTitle className="sr-only">Navigation</SheetTitle>
+            <Logo size="small" />
+          </SheetHeader>
 
-        <nav className="flex flex-1 flex-col gap-1.5 overflow-y-auto">
-          <Link href="/" onClick={() => setMobileOpen(false)} className={navLinkClass('/')}>
-            {locale === 'bn' ? 'হোম' : 'Home'}
-          </Link>
-          <Link
-            href="/#courses"
-            onClick={() => setMobileOpen(false)}
-            className={navLinkClass('/dashboard/courses')}
-          >
-            {locale === 'bn' ? 'কোর্সসমূহ' : 'Courses'}
-          </Link>
-          <Link
-            href="/#how-it-works"
-            onClick={() => setMobileOpen(false)}
-            className={navLinkClass('/#how-it-works')}
-          >
-            {locale === 'bn' ? 'কীভাবে শিখবে' : 'How it Works'}
-          </Link>
-          <Link
-            href="/#support"
-            onClick={() => setMobileOpen(false)}
-            className={navLinkClass('/#support')}
-          >
-            {locale === 'bn' ? 'যোগাযোগ' : 'Contact'}
-          </Link>
-          {user && (
-            <>
-              <Link
-                href="/dashboard"
-                onClick={() => setMobileOpen(false)}
-                className={navLinkClass('/dashboard')}
-              >
-                {t.nav.dashboard}
-              </Link>
-              <Link
-                href="/dashboard/payments"
-                onClick={() => setMobileOpen(false)}
-                className={navLinkClass('/dashboard/payments')}
-              >
-                {t.nav.payments}
-              </Link>
-              <Link
-                href="/dashboard/account"
-                onClick={() => setMobileOpen(false)}
-                className={navLinkClass('/dashboard/account')}
-              >
-                {locale === 'bn' ? 'অ্যাকাউন্ট সেটিংস' : 'Account Settings'}
-              </Link>
-            </>
-          )}
-          {user && (user.role === 'teacher' || user.role === 'admin') && (
-            <Link
-              href="/teacher"
-              onClick={() => setMobileOpen(false)}
-              className={navLinkClass('/teacher')}
-            >
-              {t.nav.teacherPortal}
+          <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
+            <Link href="/" onClick={() => setMobileOpen(false)} className={mobileLinkClass('/')}>
+              {locale === 'bn' ? 'হোম' : 'Home'}
             </Link>
-          )}
-          {user && user.role === 'admin' && (
             <Link
-              href="/admin"
+              href="/#courses"
               onClick={() => setMobileOpen(false)}
-              className={navLinkClass('/admin')}
+              className={mobileLinkClass('/dashboard/courses')}
             >
-              {t.nav.adminConsole}
+              {locale === 'bn' ? 'কোর্সসমূহ' : 'Courses'}
             </Link>
-          )}
-        </nav>
+            <Link
+              href="/#how-it-works"
+              onClick={() => setMobileOpen(false)}
+              className={mobileLinkClass('/#how-it-works')}
+            >
+              {locale === 'bn' ? 'কীভাবে শিখবে' : 'How it Works'}
+            </Link>
+            <Link
+              href="/#support"
+              onClick={() => setMobileOpen(false)}
+              className={mobileLinkClass('/#support')}
+            >
+              {locale === 'bn' ? 'যোগাযোগ' : 'Contact'}
+            </Link>
 
-        <div className="mt-4 pt-4 border-t border-slate-200/70 dark:border-slate-800/80 flex flex-col gap-2">
-          {user ? (
-            <Button variant="outline" className="w-full" onClick={handleLogout}>
-              <LogOut className="h-4 w-4" />
-              {t.nav.logout}
-            </Button>
-          ) : (
-            <div className="grid grid-cols-2 gap-2.5">
-              <Link href="/login" onClick={() => setMobileOpen(false)}>
-                <Button variant="outline" className="w-full">
-                  {locale === 'bn' ? 'লগ-ইন' : 'Log In'}
-                </Button>
-              </Link>
-              <Link href="/register" onClick={() => setMobileOpen(false)}>
-                <Button className="w-full">
-                  {locale === 'bn' ? 'রেজিস্ট্রেশন' : 'Register'}
-                </Button>
-              </Link>
-            </div>
-          )}
-        </div>
-      </aside>
+            {user && (
+              <div className="mt-3 space-y-1 border-t border-slate-200/70 pt-3 dark:border-slate-800/80">
+                <Link
+                  href="/dashboard"
+                  onClick={() => setMobileOpen(false)}
+                  className={mobileLinkClass('/dashboard')}
+                >
+                  <LayoutDashboard className="h-4 w-4" />
+                  {t.nav.dashboard}
+                </Link>
+                <Link
+                  href="/dashboard/account"
+                  onClick={() => setMobileOpen(false)}
+                  className={mobileLinkClass('/dashboard/account')}
+                >
+                  <UserCircle className="h-4 w-4" />
+                  {locale === 'bn' ? 'অ্যাকাউন্ট সেটিংস' : 'Account Settings'}
+                </Link>
+                {(user.role === 'teacher' || user.role === 'admin') && (
+                  <Link
+                    href="/teacher"
+                    onClick={() => setMobileOpen(false)}
+                    className={mobileLinkClass('/teacher')}
+                  >
+                    <GraduationCap className="h-4 w-4" />
+                    {t.nav.teacherPortal}
+                  </Link>
+                )}
+                {user.role === 'admin' && (
+                  <Link
+                    href="/admin"
+                    onClick={() => setMobileOpen(false)}
+                    className={mobileLinkClass('/admin')}
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    {t.nav.adminConsole}
+                  </Link>
+                )}
+              </div>
+            )}
+          </nav>
+
+          <SheetFooter className="border-t border-slate-200/70 dark:border-slate-800/80">
+            {user ? (
+              <Button variant="outline" className="w-full rounded-full" onClick={handleLogout}>
+                <LogOut className="mr-2 h-4 w-4" />
+                {t.nav.logout}
+              </Button>
+            ) : (
+              <div className="grid grid-cols-2 gap-2.5">
+                <Link href="/login" onClick={() => setMobileOpen(false)}>
+                  <Button variant="outline" className="w-full rounded-full">
+                    {locale === 'bn' ? 'লগ-ইন' : 'Log In'}
+                  </Button>
+                </Link>
+                <Link href="/register" onClick={() => setMobileOpen(false)}>
+                  <Button className="w-full rounded-full">
+                    {locale === 'bn' ? 'রেজিস্ট্রেশন' : 'Register'}
+                  </Button>
+                </Link>
+              </div>
+            )}
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
     </header>
   );
 }
