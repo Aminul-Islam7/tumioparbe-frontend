@@ -450,7 +450,7 @@ export default function DashboardPage() {
               </span>
             )}
           </div>
-          <Link href={isSelf ? '/dashboard/profile' : '/dashboard/students'} className="mt-auto">
+          <Link href={isSelf ? '/dashboard/account' : '/dashboard/students'} className="mt-auto">
             <Button className="w-full rounded-2xl bg-purple-600 font-bold text-white hover:bg-purple-700 shadow-none">
               <Users className="mr-2 h-4 w-4" />
               {isSelf
@@ -539,7 +539,7 @@ export default function DashboardPage() {
               </a>
             )}
           </div>
-          <Link href="/dashboard/profile" className="mt-auto">
+          <Link href="/dashboard/account" className="mt-auto">
             <Button className="w-full rounded-2xl font-bold shadow-none">
               <User className="mr-2 h-4 w-4" />
               {locale === 'bn' ? 'প্রোফাইল এডিট করুন' : 'Edit Profile'}

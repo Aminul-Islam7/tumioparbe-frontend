@@ -95,7 +95,7 @@ export default function Navbar() {
           {!loading && user ? (
             <div className="flex items-center gap-2">
               <Link
-                href="/dashboard/profile"
+                href="/dashboard/account"
                 className="rounded-full bg-[var(--tp-surface-subtle)] px-3.5 py-1.5 text-xs font-semibold text-[var(--tp-ink)] hover:opacity-90 transition-opacity"
               >
                 {user.name}

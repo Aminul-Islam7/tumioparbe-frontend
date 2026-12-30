@@ -88,7 +88,7 @@ export function PortalShell({
   navLinks,
   extraLinks = [],
   bottomLinks,
-  profileHref = '/dashboard/profile',
+  profileHref = '/dashboard/account',
   allowedRoles,
   accentTheme = 'parent',
   children,
@@ -239,6 +239,19 @@ export function PortalShell({
       </nav>
 
       <div className="space-y-1 border-t border-slate-200/70 p-3 dark:border-slate-800/80">
+        <Link
+          href={profileHref}
+          onClick={() => setIsMobileSidebarOpen(false)}
+          className={cn(
+            'flex items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors',
+            pathname === profileHref || pathname?.startsWith(`${profileHref}/`)
+              ? ACCENT_ACTIVE[defaultAccent]
+              : 'text-[var(--tp-ink-muted)] hover:bg-[var(--tp-surface-subtle)] hover:text-[var(--tp-ink)]'
+          )}
+        >
+          <UserCircle className="h-[18px] w-[18px] shrink-0" />
+          <span>{locale === 'bn' ? 'অ্যাকাউন্ট সেটিংস' : 'Account Settings'}</span>
+        </Link>
         <Link
           href="/"
           onClick={() => setIsMobileSidebarOpen(false)}

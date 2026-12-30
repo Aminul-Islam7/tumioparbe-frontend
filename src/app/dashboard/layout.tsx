@@ -89,7 +89,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
     const map: Record<string, string> = {
       '/dashboard': locale === 'bn' ? 'ওভারভিউ' : 'Overview',
-      '/dashboard/profile': locale === 'bn' ? 'প্রোফাইল ও ডিভাইস' : 'Profile & Devices',
+      '/dashboard/account': locale === 'bn' ? 'অ্যাকাউন্ট' : 'Account',
+      '/dashboard/profile': locale === 'bn' ? 'অ্যাকাউন্ট' : 'Account',
       '/dashboard/students': locale === 'bn' ? 'সন্তান / শিক্ষার্থী' : 'My Children',
       '/dashboard/courses': locale === 'bn' ? 'কোর্সসমূহ' : 'Courses',
       '/dashboard/enroll': locale === 'bn' ? 'ভর্তি ও পেমেন্ট' : 'Enrollment',
