@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
@@ -36,7 +35,6 @@ export default function AdminEmailsPage() {
       body: JSON.stringify({ id: s.id, isEnabled: next }),
     });
     if (res.ok) {
-      toast.success(`${s.name} ${next ? 'enabled' : 'disabled'}.`);
       void load();
     }
   };

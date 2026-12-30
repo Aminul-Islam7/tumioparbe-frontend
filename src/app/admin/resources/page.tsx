@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { CustomSelect } from '@/components/ui/custom-select';
+import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { Switch } from '@/components/ui/switch';
 import { CardSkeleton } from '@/components/ui/skeleton';
 
@@ -44,6 +45,7 @@ export default function AdminResourcesPage() {
   const [file, setFile] = useState<File | null>(null);
   const [externalUrl, setExternalUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -72,12 +74,17 @@ export default function AdminResourcesPage() {
 
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFeedback(null);
     if (!courseId || !targetType) {
-      toast.error('Please select a course AND who gets access (no default choice).');
+      setFeedback({ type: 'error', message: 'Please select a course AND who gets access (no default choice).' });
       return;
     }
     if (targetType === 'batch' && selectedBatchIds.length === 0) {
-      toast.error('Select at least one batch.');
+      setFeedback({ type: 'error', message: 'Select at least one batch.' });
+      return;
+    }
+    if (!title.trim()) {
+      setFeedback({ type: 'error', message: 'Title is required.' });
       return;
     }
     setSubmitting(true);
@@ -95,7 +102,7 @@ export default function AdminResourcesPage() {
         });
         const preData = await pre.json();
         if (!pre.ok) {
-          toast.error(preData.error || 'Could not prepare upload.');
+          setFeedback({ type: 'error', message: preData.error || 'Could not prepare upload.' });
           return;
         }
         const put = await fetch(preData.uploadUrl, {
@@ -104,7 +111,7 @@ export default function AdminResourcesPage() {
           body: file,
         });
         if (!put.ok) {
-          toast.error('Upload failed.');
+          setFeedback({ type: 'error', message: 'File upload failed.' });
           return;
         }
         attachments.push({
@@ -138,10 +145,10 @@ export default function AdminResourcesPage() {
       });
       if (!res.ok) {
         const d = await res.json();
-        toast.error(d.error || 'Could not publish resource.');
+        setFeedback({ type: 'error', message: d.error || 'Could not publish resource.' });
         return;
       }
-      toast.success('Resource published!');
+      setFeedback({ type: 'success', message: 'Resource published.' });
       setTitle('');
       setDesc('');
       setTargetType('');
@@ -182,7 +189,8 @@ export default function AdminResourcesPage() {
         <h2 className="flex items-center gap-2 text-lg font-extrabold text-[var(--tp-ink)]">
           <Upload className="h-5 w-5 text-[var(--tp-resource-accent)]" /> Publish Resource
         </h2>
-        <form onSubmit={handlePublish} className="space-y-4">
+        <form noValidate onSubmit={handlePublish} className="space-y-4">
+          <InlineFeedback status={feedback} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label>Course *</Label>

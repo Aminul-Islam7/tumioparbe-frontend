@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { CustomSelect } from '@/components/ui/custom-select';
+import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { Switch } from '@/components/ui/switch';
 import {
   Dialog,
@@ -34,6 +35,7 @@ interface CouponRow {
 export default function AdminCouponsPage() {
   const [coupons, setCoupons] = useState<CouponRow[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
+  const [formFeedback, setFormFeedback] = useState<FeedbackState | null>(null);
   const [form, setForm] = useState({
     code: '',
     scopeType: 'all',
@@ -62,6 +64,11 @@ export default function AdminCouponsPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormFeedback(null);
+    if (!form.code.trim()) {
+      setFormFeedback({ type: 'error', message: 'Coupon code is required.' });
+      return;
+    }
     const res = await fetch('/api/coupons', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -80,11 +87,12 @@ export default function AdminCouponsPage() {
       }),
     });
     if (res.ok) {
-      toast.success('Coupon created.');
       setModalOpen(false);
+      setFormFeedback(null);
       void load();
     } else {
-      toast.error('Failed to create coupon.');
+      const d = await res.json().catch(() => ({}));
+      setFormFeedback({ type: 'error', message: d.error || 'Failed to create coupon.' });
     }
   };
 
@@ -191,7 +199,8 @@ export default function AdminCouponsPage() {
           <DialogHeader>
             <DialogTitle>Create Coupon</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleCreate} className="space-y-3">
+          <form noValidate onSubmit={handleCreate} className="space-y-3">
+            <InlineFeedback status={formFeedback} />
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>Coupon Code *</Label>

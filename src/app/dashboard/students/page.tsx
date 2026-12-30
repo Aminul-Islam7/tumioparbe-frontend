@@ -22,6 +22,7 @@ import { useI18n } from '@/i18n/provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
+import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { CardSkeleton } from '@/components/ui/skeleton';
 import {
   Dialog,
@@ -48,6 +49,7 @@ export default function StudentsPage() {
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<StudentRow | null>(null);
+  const [formFeedback, setFormFeedback] = useState<FeedbackState | null>(null);
 
   const {
     register,
@@ -56,6 +58,7 @@ export default function StudentsPage() {
     formState: { errors, isSubmitting },
   } = useForm<StudentInput>({
     resolver: zodResolver(studentSchema),
+    mode: 'onTouched',
     defaultValues: {
       name: '',
       dateOfBirth: '',
@@ -82,6 +85,7 @@ export default function StudentsPage() {
 
   const openAdd = () => {
     setEditing(null);
+    setFormFeedback(null);
     reset({
       name: '',
       dateOfBirth: '',
@@ -95,6 +99,7 @@ export default function StudentsPage() {
 
   const openEdit = (s: StudentRow) => {
     setEditing(s);
+    setFormFeedback(null);
     reset({
       name: s.name,
       dateOfBirth: s.dateOfBirth ? s.dateOfBirth.slice(0, 10) : '',
@@ -107,21 +112,25 @@ export default function StudentsPage() {
   };
 
   const onSubmit = async (values: StudentInput) => {
+    setFormFeedback(null);
     const url = editing ? `/api/students/${editing.id}` : '/api/students';
     const method = editing ? 'PATCH' : 'POST';
-    const res = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(values),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      toast.error(data.error || t.common.errorGeneric);
-      return;
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(values),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFormFeedback({ type: 'error', message: data.error || t.common.errorGeneric });
+        return;
+      }
+      setModalOpen(false);
+      void loadStudents();
+    } catch {
+      setFormFeedback({ type: 'error', message: t.common.networkError });
     }
-    toast.success(editing ? 'Student updated.' : 'Student added.');
-    setModalOpen(false);
-    void loadStudents();
   };
 
   const handleDelete = async (id: string) => {
@@ -261,7 +270,8 @@ export default function StudentsPage() {
                   : 'Add New Student'}
             </DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <InlineFeedback status={formFeedback} />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label>{t.auth.studentNameLabel} *</Label>

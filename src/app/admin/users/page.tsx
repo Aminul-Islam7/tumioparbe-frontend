@@ -19,6 +19,7 @@ import { adminCreateUserSchema, type AdminCreateUserInput } from '@/lib/validato
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
+import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { DistrictSelect } from '@/components/shared/district-select';
 import { CustomSelect } from '@/components/ui/custom-select';
@@ -53,9 +54,11 @@ export default function AdminUsersPage() {
   const [q, setQ] = useState('');
   const [roleFilter, setRoleFilter] = useState<'all' | 'user' | 'teacher' | 'admin'>('all');
   const [createOpen, setCreateOpen] = useState(false);
+  const [createFeedback, setCreateFeedback] = useState<FeedbackState | null>(null);
 
   const form = useForm<AdminCreateUserInput>({
     resolver: zodResolver(adminCreateUserSchema),
+    mode: 'onTouched',
     defaultValues: {
       name: '',
       phone: '',
@@ -87,20 +90,26 @@ export default function AdminUsersPage() {
   }, [load]);
 
   const onCreate = async (values: AdminCreateUserInput) => {
-    const res = await fetch('/api/admin/users', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(values),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      toast.error(data.error || 'Could not create user.');
-      return;
+    setCreateFeedback(null);
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(values),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCreateFeedback({ type: 'error', message: data.error || 'Could not create user.' });
+        return;
+      }
+      toast.success('User account created (credentials SMS sent).');
+      setCreateOpen(false);
+      setCreateFeedback(null);
+      form.reset();
+      void load();
+    } catch {
+      setCreateFeedback({ type: 'error', message: 'Network error. Please try again.' });
     }
-    toast.success('User account created (credentials SMS sent).');
-    setCreateOpen(false);
-    form.reset();
-    void load();
   };
 
   const filtered = users.filter((u) => {
@@ -144,7 +153,13 @@ export default function AdminUsersPage() {
           ))}
         </div>
 
-        <Button onClick={() => setCreateOpen(true)} className="rounded-full font-bold">
+        <Button
+          onClick={() => {
+            setCreateFeedback(null);
+            setCreateOpen(true);
+          }}
+          className="rounded-full font-bold"
+        >
           <UserPlus className="mr-1.5 h-4 w-4" /> Add User
         </Button>
       </div>
@@ -243,7 +258,8 @@ export default function AdminUsersPage() {
             <DialogTitle>Add New User</DialogTitle>
             <DialogDescription>No OTP required — direct admin account creation</DialogDescription>
           </DialogHeader>
-          <form onSubmit={form.handleSubmit(onCreate)} className="space-y-3.5">
+          <form noValidate onSubmit={form.handleSubmit(onCreate)} className="space-y-3.5">
+            <InlineFeedback status={createFeedback} />
             <div className="space-y-1">
               <Label>Full Name *</Label>
               <Input {...form.register('name')} placeholder="e.g. Rahim Uddin" />

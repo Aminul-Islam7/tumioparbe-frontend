@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/input';
+import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 
@@ -66,6 +67,7 @@ export default function AdminSmsPage() {
   const [searchInd, setSearchInd] = useState('');
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
+  const [composeFeedback, setComposeFeedback] = useState<FeedbackState | null>(null);
 
   // Template editing drafts
   const [tplDrafts, setTplDrafts] = useState<Record<string, { body: string; isActive: boolean }>>({});
@@ -146,8 +148,9 @@ export default function AdminSmsPage() {
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
+    setComposeFeedback(null);
     if (selectedPhones.length === 0 || !message.trim()) {
-      toast.error('Select recipients and enter a message.');
+      setComposeFeedback({ type: 'error', message: 'Select recipients and enter a message.' });
       return;
     }
     setSending(true);
@@ -159,12 +162,15 @@ export default function AdminSmsPage() {
       });
       const d = await res.json();
       if (d.success || d.status === 'disabled') {
-        toast.success(d.status === 'disabled' ? 'SMS logged (gateway disabled in dev).' : 'SMS sent!');
+        setComposeFeedback({
+          type: 'success',
+          message: d.status === 'disabled' ? 'SMS logged (gateway disabled in dev).' : 'SMS sent successfully.',
+        });
         setSelectedPhones([]);
         setMessage('');
         void load();
       } else {
-        toast.error(d.error || 'Could not send SMS.');
+        setComposeFeedback({ type: 'error', message: d.error || 'Could not send SMS.' });
       }
     } finally {
       setSending(false);
@@ -392,8 +398,9 @@ export default function AdminSmsPage() {
               </div>
             </div>
 
-            <form onSubmit={handleSend} className="tp-surface-card rounded-3xl p-5 space-y-3">
+            <form noValidate onSubmit={handleSend} className="tp-surface-card rounded-3xl p-5 space-y-3">
               <h3 className="text-sm font-extrabold text-[var(--tp-ink)]">Message Body</h3>
+              <InlineFeedback status={composeFeedback} />
               <div className="rounded-2xl bg-amber-50 px-3.5 py-2.5 text-[11px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
                 Keep SMS concise and include <strong>Tumio Parbe</strong>. Standard Bangla uses Unicode (70 chars/SMS); English uses GSM-7 (160 chars/SMS).
               </div>

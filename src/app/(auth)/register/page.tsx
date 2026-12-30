@@ -106,11 +106,6 @@ function RegisterFormInner() {
         setDevOtpHint(null);
       }
       setStep(2);
-      toast.success(
-        locale === 'bn'
-          ? 'আপনার ফোনে ভেরিফিকেশন কোড পাঠানো হয়েছে!'
-          : 'OTP sent! Please check your phone for the verification code.'
-      );
     } catch {
       setServerError(t.common.networkError);
     } finally {

@@ -23,6 +23,7 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
+import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { CardSkeleton } from '@/components/ui/skeleton';
 import { DistrictSelect } from '@/components/shared/district-select';
 import { CustomSelect } from '@/components/ui/custom-select';
@@ -90,6 +91,8 @@ export default function AdminUserDetailPage() {
   const [childForm, setChildForm] = useState({ name: '', dateOfBirth: '', school: '', currentClass: '' });
   const [assignCourseId, setAssignCourseId] = useState('');
   const [assignBatchId, setAssignBatchId] = useState('');
+  const [saveFeedback, setSaveFeedback] = useState<FeedbackState | null>(null);
+  const [pwFeedback, setPwFeedback] = useState<FeedbackState | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -125,6 +128,7 @@ export default function AdminUserDetailPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSaveFeedback(null);
     setSaving(true);
     try {
       const res = await fetch(`/api/admin/users/${id}`, {
@@ -142,10 +146,10 @@ export default function AdminUserDetailPage() {
       });
       const json = await res.json();
       if (!res.ok) {
-        toast.error(json.error || 'Could not update user.');
+        setSaveFeedback({ type: 'error', message: json.error || 'Could not update user.' });
         return;
       }
-      toast.success('User updated (phone change alerts sent if phone changed).');
+      setSaveFeedback({ type: 'success', message: 'User details saved.' });
       void load();
     } finally {
       setSaving(false);
@@ -153,8 +157,9 @@ export default function AdminUserDetailPage() {
   };
 
   const handleChangePassword = async () => {
+    setPwFeedback(null);
     if (newPassword.length < 6) {
-      toast.error('Password must be at least 6 characters.');
+      setPwFeedback({ type: 'error', message: 'Password must be at least 6 characters.' });
       return;
     }
     const res = await fetch(`/api/admin/users/${id}`, {
@@ -163,11 +168,15 @@ export default function AdminUserDetailPage() {
       body: JSON.stringify({ newPassword }),
     });
     if (res.ok) {
-      toast.success('Password updated! SMS alert (masked in logs) & email sent.');
+      setPwFeedback({
+        type: 'success',
+        message: 'Password updated. SMS (masked in logs) & email alert sent.',
+      });
       setNewPassword('');
       void load();
     } else {
-      toast.error('Could not update password.');
+      const json = await res.json().catch(() => ({}));
+      setPwFeedback({ type: 'error', message: json.error || 'Could not update password.' });
     }
   };
 
@@ -292,7 +301,8 @@ export default function AdminUserDetailPage() {
         {/* Left: Contact & Role Edit */}
         <div className="tp-surface-card rounded-3xl p-6 space-y-5 lg:col-span-2">
           <h3 className="text-base font-extrabold text-[var(--tp-ink)]">Contact Information</h3>
-          <form onSubmit={handleSave} className="space-y-3">
+          <form noValidate onSubmit={handleSave} className="space-y-3">
+            <InlineFeedback status={saveFeedback} />
             <div className="space-y-1">
               <Label>Name</Label>
               <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -362,6 +372,7 @@ export default function AdminUserDetailPage() {
             <h4 className="text-sm font-bold text-[var(--tp-ink)] flex items-center gap-1.5">
               <KeyRound className="h-4 w-4 text-[var(--tp-cta)]" /> Password Control
             </h4>
+            <InlineFeedback status={pwFeedback} />
             <div className="flex gap-2">
               <Input
                 type="password"

@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { CustomSelect } from '@/components/ui/custom-select';
+import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { Switch } from '@/components/ui/switch';
 import { CardSkeleton } from '@/components/ui/skeleton';
 import {
@@ -89,6 +90,7 @@ export default function AdminBatchDetailPage() {
   });
   const [schedDraft, setSchedDraft] = useState<Array<{ dayOfWeek: number; startTime: string; endTime: string }>>([]);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsFeedback, setSettingsFeedback] = useState<FeedbackState | null>(null);
 
   // Edit Student Fee Modal
   const [feeTarget, setFeeTarget] = useState<BatchDetailData['roster'][0] | null>(null);
@@ -129,6 +131,11 @@ export default function AdminBatchDetailPage() {
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSettingsFeedback(null);
+    if (!sForm.name.trim()) {
+      setSettingsFeedback({ type: 'error', message: 'Batch name is required.' });
+      return;
+    }
     setSavingSettings(true);
     try {
       const res = await fetch(`/api/batches/${batchId}`, {
@@ -146,11 +153,12 @@ export default function AdminBatchDetailPage() {
         }),
       });
       if (res.ok) {
-        toast.success('Batch settings & weekly schedule saved.');
         setSettingsOpen(false);
+        setSettingsFeedback(null);
         void load();
       } else {
-        toast.error('Could not save batch settings.');
+        const d = await res.json().catch(() => ({}));
+        setSettingsFeedback({ type: 'error', message: d.error || 'Could not save batch settings.' });
       }
     } finally {
       setSavingSettings(false);
@@ -387,7 +395,8 @@ export default function AdminBatchDetailPage() {
           <DialogHeader>
             <DialogTitle>Batch Settings & Weekly Schedule</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSaveSettings} className="space-y-3.5">
+          <form noValidate onSubmit={handleSaveSettings} className="space-y-3.5">
+            <InlineFeedback status={settingsFeedback} />
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>Batch Name *</Label>

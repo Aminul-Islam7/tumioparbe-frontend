@@ -17,6 +17,7 @@ import { useI18n } from '@/i18n/provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CustomSelect } from '@/components/ui/custom-select';
+import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { CardSkeleton } from '@/components/ui/skeleton';
 
 interface TeacherBatch {
@@ -47,6 +48,7 @@ export default function TeacherBatchDetailPage() {
   const [draftStatuses, setDraftStatuses] = useState<Record<string, 'present' | 'late' | 'absent' | 'excused'>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -82,6 +84,7 @@ export default function TeacherBatchDetailPage() {
 
   const handleSave = async () => {
     if (!selectedSessionId || !attendance) return;
+    setFeedback(null);
     setSaving(true);
     try {
       const records = attendance.students.map((s) => ({
@@ -95,10 +98,10 @@ export default function TeacherBatchDetailPage() {
         body: JSON.stringify({ sessionId: selectedSessionId, records }),
       });
       if (res.ok) {
-        toast.success('Attendance saved.');
+        setFeedback({ type: 'success', message: 'Attendance saved.' });
         void load();
       } else {
-        toast.error('Could not save attendance.');
+        setFeedback({ type: 'error', message: 'Could not save attendance.' });
       }
     } finally {
       setSaving(false);
@@ -181,6 +184,7 @@ export default function TeacherBatchDetailPage() {
           </Badge>
         </div>
 
+        <InlineFeedback status={feedback} />
         {attendance && attendance.sessions.length > 0 ? (
           <>
             <CustomSelect

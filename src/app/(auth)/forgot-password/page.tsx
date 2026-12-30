@@ -57,7 +57,6 @@ export default function ForgotPasswordPage() {
       setOtpSent(true);
       setCooldown(60);
       if (data.devOtp) setDevOtpHint(String(data.devOtp));
-      toast.success(t.auth.otpSentHint);
     } catch {
       setServerError(t.common.networkError);
     } finally {

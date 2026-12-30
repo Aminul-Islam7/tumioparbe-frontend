@@ -2,10 +2,10 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Bell, Loader2, Send } from 'lucide-react';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { CustomSelect } from '@/components/ui/custom-select';
+import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 
 interface TeacherBatch {
   id: string;
@@ -20,6 +20,7 @@ export default function TeacherAnnouncementsPage() {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [posting, setPosting] = useState(false);
+  const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch('/api/teacher/batches');
@@ -37,8 +38,16 @@ export default function TeacherAnnouncementsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFeedback(null);
     const target = batches.find((b) => b.id === batchId);
-    if (!target) return;
+    if (!target) {
+      setFeedback({ type: 'error', message: 'Please select a batch.' });
+      return;
+    }
+    if (!title.trim() || !body.trim()) {
+      setFeedback({ type: 'error', message: 'Title and message are required.' });
+      return;
+    }
     setPosting(true);
     try {
       const res = await fetch('/api/announcements', {
@@ -52,11 +61,12 @@ export default function TeacherAnnouncementsPage() {
         }),
       });
       if (res.ok) {
-        toast.success('Announcement posted!');
+        setFeedback({ type: 'success', message: 'Announcement posted to batch.' });
         setTitle('');
         setBody('');
       } else {
-        toast.error('Could not post announcement.');
+        const d = await res.json().catch(() => ({}));
+        setFeedback({ type: 'error', message: d.error || 'Could not post announcement.' });
       }
     } finally {
       setPosting(false);
@@ -68,7 +78,8 @@ export default function TeacherAnnouncementsPage() {
       <h2 className="flex items-center gap-2 text-lg font-extrabold text-[var(--tp-ink)]">
         <Bell className="h-5 w-5 text-emerald-600" /> Post Batch Announcement
       </h2>
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form noValidate onSubmit={handleSubmit} className="space-y-4">
+        <InlineFeedback status={feedback} />
         <div className="space-y-1">
           <Label>Batch *</Label>
           <CustomSelect

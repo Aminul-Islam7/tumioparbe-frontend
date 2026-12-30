@@ -17,6 +17,7 @@ import {
 import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
+import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
@@ -49,6 +50,7 @@ function AdminSettingsInner() {
   const [disconnecting, setDisconnecting] = useState(false);
   const [smsBalance, setSmsBalance] = useState<string | null>(null);
   const [loadingBalance, setLoadingBalance] = useState(false);
+  const [settingsFeedback, setSettingsFeedback] = useState<FeedbackState | null>(null);
 
   const checkSmsBalance = async () => {
     setLoadingBalance(true);
@@ -105,6 +107,7 @@ function AdminSettingsInner() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSettingsFeedback(null);
     const res = await fetch('/api/admin/settings', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -119,9 +122,9 @@ function AdminSettingsInner() {
       }),
     });
     if (res.ok) {
-      toast.success('System settings saved.');
+      setSettingsFeedback({ type: 'success', message: 'System settings saved.' });
     } else {
-      toast.error('Could not save settings.');
+      setSettingsFeedback({ type: 'error', message: 'Could not save settings.' });
     }
   };
 
@@ -323,7 +326,8 @@ function AdminSettingsInner() {
           <CardTitle className="text-base">General, SMS, Device Limit &amp; Ad Tracking</CardTitle>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSave} className="space-y-4 max-w-xl">
+          <form noValidate onSubmit={handleSave} className="space-y-4 max-w-xl">
+            <InlineFeedback status={settingsFeedback} />
             <div className="space-y-1">
               <Label>Organization Name</Label>
               <Input value={orgName} onChange={(e) => setOrgName(e.target.value)} />

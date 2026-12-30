@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
+import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { CardSkeleton } from '@/components/ui/skeleton';
 
 interface StudentDetailData {
@@ -65,6 +66,7 @@ export default function AdminStudentDetailPage() {
     motherName: '',
   });
   const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -92,6 +94,7 @@ export default function AdminStudentDetailPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFeedback(null);
     setSaving(true);
     try {
       const res = await fetch(`/api/admin/students/${id}`, {
@@ -100,10 +103,11 @@ export default function AdminStudentDetailPage() {
         body: JSON.stringify(form),
       });
       if (res.ok) {
-        toast.success('Student details updated.');
+        setFeedback({ type: 'success', message: 'Student details updated.' });
         void load();
       } else {
-        toast.error('Failed to update student.');
+        const d = await res.json().catch(() => ({}));
+        setFeedback({ type: 'error', message: d.error || 'Failed to update student.' });
       }
     } finally {
       setSaving(false);
@@ -145,7 +149,8 @@ export default function AdminStudentDetailPage() {
         {/* Student Information & Parent Actions */}
         <div className="tp-surface-card rounded-3xl p-6 space-y-5 lg:col-span-2">
           <h3 className="text-base font-extrabold text-[var(--tp-ink)]">Student Information</h3>
-          <form onSubmit={handleSave} className="space-y-3">
+          <form noValidate onSubmit={handleSave} className="space-y-3">
+            <InlineFeedback status={feedback} />
             <div className="space-y-1">
               <Label>Name</Label>
               <Input

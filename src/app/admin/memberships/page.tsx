@@ -2,10 +2,10 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Crown, Plus } from 'lucide-react';
-import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Textarea } from '@/components/ui/input';
+import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { Switch } from '@/components/ui/switch';
 
 interface PlanRow {
@@ -28,6 +28,7 @@ interface SubRow {
 export default function AdminMembershipsPage() {
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [subs, setSubs] = useState<SubRow[]>([]);
+  const [feedback, setFeedback] = useState<FeedbackState | null>(null);
   const [form, setForm] = useState({
     slug: '',
     name: '',
@@ -52,6 +53,11 @@ export default function AdminMembershipsPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFeedback(null);
+    if (!form.slug.trim() || !form.name.trim()) {
+      setFeedback({ type: 'error', message: 'Slug and plan name are required.' });
+      return;
+    }
     const res = await fetch('/api/admin/memberships', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -62,11 +68,12 @@ export default function AdminMembershipsPage() {
       }),
     });
     if (res.ok) {
-      toast.success('Membership plan created.');
+      setFeedback({ type: 'success', message: 'Membership plan created.' });
       setForm({ slug: '', name: '', nameBn: '', description: '', fee: '500', allowanceDays: '30' });
       void load();
     } else {
-      toast.error('Could not create plan.');
+      const d = await res.json().catch(() => ({}));
+      setFeedback({ type: 'error', message: d.error || 'Could not create plan.' });
     }
   };
 
@@ -85,7 +92,10 @@ export default function AdminMembershipsPage() {
         <h2 className="flex items-center gap-2 text-base font-extrabold text-[var(--tp-ink)]">
           <Crown className="h-5 w-5 text-[var(--tp-membership-accent)]" /> Create Non-Course Membership Plan
         </h2>
-        <form onSubmit={handleCreate} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <form noValidate onSubmit={handleCreate} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <InlineFeedback status={feedback} />
+          </div>
           <div className="space-y-1">
             <Label>Slug *</Label>
             <Input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value.toLowerCase() })} placeholder="performance-group" required />

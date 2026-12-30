@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { CustomSelect } from '@/components/ui/custom-select';
+import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import {
   Dialog,
   DialogContent,
@@ -41,6 +42,7 @@ export default function AdminPaymentsPage() {
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<'manual_cash' | 'manual_bkash' | 'manual_bank'>('manual_cash');
   const [note, setNote] = useState('');
+  const [manualFeedback, setManualFeedback] = useState<FeedbackState | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch('/api/payments?all=true');
@@ -79,6 +81,11 @@ export default function AdminPaymentsPage() {
 
   const handleRecordManual = async (e: React.FormEvent) => {
     e.preventDefault();
+    setManualFeedback(null);
+    if (!payerName.trim() || !payerPhone.trim() || !amount) {
+      setManualFeedback({ type: 'error', message: 'Name, phone, and amount are required.' });
+      return;
+    }
     const res = await fetch('/api/payments', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -92,15 +99,16 @@ export default function AdminPaymentsPage() {
       }),
     });
     if (res.ok) {
-      toast.success('Manual payment recorded.');
       setManualOpen(false);
+      setManualFeedback(null);
       setPayerName('');
       setPayerPhone('');
       setAmount('');
       setNote('');
       void load();
     } else {
-      toast.error('Could not record payment.');
+      const d = await res.json().catch(() => ({}));
+      setManualFeedback({ type: 'error', message: d.error || 'Could not record payment.' });
     }
   };
 
@@ -268,7 +276,8 @@ export default function AdminPaymentsPage() {
           <DialogHeader>
             <DialogTitle>Record Manual Payment</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleRecordManual} className="space-y-3">
+          <form noValidate onSubmit={handleRecordManual} className="space-y-3">
+            <InlineFeedback status={manualFeedback} />
             <div className="space-y-1">
               <Label>Payer Name *</Label>
               <Input value={payerName} onChange={(e) => setPayerName(e.target.value)} required />

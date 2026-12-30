@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Textarea } from '@/components/ui/input';
+import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { Switch } from '@/components/ui/switch';
 import { CardSkeleton } from '@/components/ui/skeleton';
 import {
@@ -69,6 +70,8 @@ export default function AdminCoursesPage() {
     isActive: true,
   });
   const [savingCourse, setSavingCourse] = useState(false);
+  const [courseFeedback, setCourseFeedback] = useState<FeedbackState | null>(null);
+  const [batchFeedback, setBatchFeedback] = useState<FeedbackState | null>(null);
 
   const [batchModalCourseId, setBatchModalCourseId] = useState<string | null>(null);
   const [bForm, setBForm] = useState({ name: '', timingDisplay: '', whatsappGroupLink: '' });
@@ -90,6 +93,7 @@ export default function AdminCoursesPage() {
 
   const openNewCourse = () => {
     setEditingCourse(null);
+    setCourseFeedback(null);
     setCForm({
       slug: '',
       name: '',
@@ -107,6 +111,7 @@ export default function AdminCoursesPage() {
 
   const openEditCourse = (c: CourseRow) => {
     setEditingCourse(c);
+    setCourseFeedback(null);
     setCForm({
       slug: c.slug,
       name: c.name,
@@ -124,6 +129,11 @@ export default function AdminCoursesPage() {
 
   const saveCourse = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCourseFeedback(null);
+    if (!cForm.slug.trim() || !cForm.name.trim()) {
+      setCourseFeedback({ type: 'error', message: 'Slug and course name are required.' });
+      return;
+    }
     setSavingCourse(true);
     try {
       const url = editingCourse ? `/api/courses/${editingCourse.id}` : '/api/courses';
@@ -147,10 +157,9 @@ export default function AdminCoursesPage() {
       });
       const d = await res.json();
       if (!res.ok) {
-        toast.error(d.error || 'Could not save course.');
+        setCourseFeedback({ type: 'error', message: d.error || 'Could not save course.' });
         return;
       }
-      toast.success(editingCourse ? 'Course updated.' : 'Course created.');
       setCourseModalOpen(false);
       void load();
     } finally {
@@ -172,6 +181,11 @@ export default function AdminCoursesPage() {
   const saveBatch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!batchModalCourseId) return;
+    setBatchFeedback(null);
+    if (!bForm.name.trim()) {
+      setBatchFeedback({ type: 'error', message: 'Batch name is required.' });
+      return;
+    }
     setSavingBatch(true);
     try {
       const res = await fetch('/api/batches', {
@@ -186,12 +200,12 @@ export default function AdminCoursesPage() {
         }),
       });
       if (res.ok) {
-        toast.success('Batch added.');
         setBatchModalCourseId(null);
         setBForm({ name: '', timingDisplay: '', whatsappGroupLink: '' });
         void load();
       } else {
-        toast.error('Could not add batch.');
+        const d = await res.json().catch(() => ({}));
+        setBatchFeedback({ type: 'error', message: d.error || 'Could not add batch.' });
       }
     } finally {
       setSavingBatch(false);
@@ -352,7 +366,8 @@ export default function AdminCoursesPage() {
           <DialogHeader>
             <DialogTitle>{editingCourse ? 'Edit Course' : 'Add New Course'}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={saveCourse} className="space-y-3.5">
+          <form noValidate onSubmit={saveCourse} className="space-y-3.5">
+            <InlineFeedback status={courseFeedback} />
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>Slug *</Label>
@@ -459,7 +474,8 @@ export default function AdminCoursesPage() {
           <DialogHeader>
             <DialogTitle>Add Batch</DialogTitle>
           </DialogHeader>
-          <form onSubmit={saveBatch} className="space-y-3">
+          <form noValidate onSubmit={saveBatch} className="space-y-3">
+            <InlineFeedback status={batchFeedback} />
             <div className="space-y-1">
               <Label>Batch Name *</Label>
               <Input
