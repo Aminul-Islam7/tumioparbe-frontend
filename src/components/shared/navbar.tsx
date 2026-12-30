@@ -112,19 +112,11 @@ export default function Navbar() {
           {!loading && user ? (
             <UserMenu />
           ) : !loading ? (
-            <div className="flex items-center gap-2">
-              <Link
-                href="/login"
-                className="px-3.5 py-2 text-sm font-bold text-[var(--tp-course-accent)] hover:opacity-80 transition-opacity"
-              >
+            <Link href="/login">
+              <Button variant="outline" size="sm" className="rounded-full px-5 font-semibold">
                 {locale === 'bn' ? 'লগ-ইন' : 'Log In'}
-              </Link>
-              <Link href="/register">
-                <Button size="sm" className="px-5">
-                  {locale === 'bn' ? 'রেজিস্ট্রেশন' : 'Register'}
-                </Button>
-              </Link>
-            </div>
+              </Button>
+            </Link>
           ) : null}
         </div>
 
@@ -269,18 +261,11 @@ export default function Navbar() {
                 </button>
               </div>
             ) : (
-              <div className="flex flex-col gap-2">
-                <Link href="/login" onClick={() => setMobileOpen(false)}>
-                  <Button className="h-11 w-full rounded-full font-bold">
-                    {locale === 'bn' ? 'লগ-ইন' : 'Log in'}
-                  </Button>
-                </Link>
-                <Link href="/register" onClick={() => setMobileOpen(false)}>
-                  <Button variant="outline" className="h-11 w-full rounded-full font-semibold">
-                    {locale === 'bn' ? 'অ্যাকাউন্ট খুলুন' : 'Create account'}
-                  </Button>
-                </Link>
-              </div>
+              <Link href="/login" onClick={() => setMobileOpen(false)}>
+                <Button variant="outline" className="h-11 w-full rounded-full font-semibold">
+                  {locale === 'bn' ? 'লগ-ইন' : 'Log In'}
+                </Button>
+              </Link>
             )}
           </SheetFooter>
         </SheetContent>

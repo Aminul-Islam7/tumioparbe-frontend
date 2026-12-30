@@ -169,7 +169,7 @@ export function PortalShell({
     <>
       <div className="px-5 py-4">
         <Link
-          href={homeHref}
+          href="/"
           onClick={() => setIsMobileSidebarOpen(false)}
           className="group flex items-center gap-3"
         >
@@ -320,7 +320,7 @@ export function PortalShell({
         >
           <div className="flex items-center justify-between gap-2 sm:gap-4">
             <div className="flex min-w-0 items-center gap-2.5">
-              <Link href={homeHref} className="shrink-0 lg:hidden">
+              <Link href="/" className="shrink-0 lg:hidden">
                 <div className="relative h-8 w-8">
                   <Image src="/logo.png" alt="Tumio Parbe" fill className="object-contain" sizes="32px" />
                 </div>
