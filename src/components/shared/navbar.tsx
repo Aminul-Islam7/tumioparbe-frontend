@@ -19,6 +19,7 @@ import { useI18n } from '@/i18n/provider';
 import Logo from '@/components/shared/logo';
 import LightDarkSwitch from '@/components/shared/light-dark-switch';
 import { LanguageSwitch } from '@/components/shared/language-switch';
+import { UserMenu } from '@/components/shared/user-menu';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -117,17 +118,7 @@ export default function Navbar() {
           <LightDarkSwitch />
           <LanguageSwitch />
           {!loading && user ? (
-            <div className="flex items-center gap-2">
-              <Link
-                href="/dashboard/account"
-                className="rounded-full bg-[var(--tp-surface-subtle)] px-3.5 py-1.5 text-xs font-semibold text-[var(--tp-ink)] hover:opacity-90 transition-opacity"
-              >
-                {user.name}
-              </Link>
-              <Button variant="ghost" size="icon" onClick={handleLogout} aria-label={t.nav.logout}>
-                <LogOut className="h-4 w-4" />
-              </Button>
-            </div>
+            <UserMenu />
           ) : !loading ? (
             <div className="flex items-center gap-2">
               <Link

@@ -18,6 +18,7 @@ import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/utils';
 import LightDarkSwitch from '@/components/shared/light-dark-switch';
 import { LanguageSwitch } from '@/components/shared/language-switch';
+import { UserMenu } from '@/components/shared/user-menu';
 
 export type PortalAccent =
   | 'bubblegum'
@@ -332,24 +333,11 @@ export function PortalShell({
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
               <LanguageSwitch />
               {user && (
-                <Link
-                  href={profileHref}
-                  className="hidden items-center gap-2 rounded-full bg-[var(--tp-surface-subtle)] py-1 pl-1 pr-3 transition-opacity hover:opacity-90 md:flex"
-                >
-                  <span
-                    className={cn(
-                      'flex h-7 w-7 items-center justify-center rounded-full',
-                      accentTheme === 'teacher'
-                        ? 'bg-[var(--tp-course-soft)] text-[var(--tp-course-accent)]'
-                        : 'bg-[var(--tp-cta-soft)] text-[var(--tp-cta)]'
-                    )}
-                  >
-                    <UserCircle className="h-4 w-4" />
-                  </span>
-                  <span className="hidden max-w-[140px] truncate text-xs font-semibold text-[var(--tp-ink)] md:block">
-                    {user.name}
-                  </span>
-                </Link>
+                <UserMenu
+                  profileHref={profileHref}
+                  accentTheme={accentTheme}
+                  className="hidden md:block"
+                />
               )}
               <LightDarkSwitch />
               <button
