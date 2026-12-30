@@ -54,19 +54,19 @@ interface PortalShellProps {
 
 const ACCENT_ACTIVE: Record<PortalAccent, string> = {
   bubblegum:
-    'bg-[var(--tp-cta-soft)] text-[var(--tp-cta)] shadow-[inset_3px_0_0_var(--tp-cta)]',
-  sky: 'bg-[var(--tp-course-soft)] text-[var(--tp-course-accent)] shadow-[inset_3px_0_0_var(--tp-course-accent)]',
+    'bg-[var(--tp-cta-soft)] text-[var(--tp-cta)] lg:shadow-[inset_3px_0_0_var(--tp-cta)]',
+  sky: 'bg-[var(--tp-course-soft)] text-[var(--tp-course-accent)] lg:shadow-[inset_3px_0_0_var(--tp-course-accent)]',
   lavender:
-    'bg-[var(--tp-student-soft)] text-[var(--tp-student-accent)] shadow-[inset_3px_0_0_var(--tp-student-accent)]',
+    'bg-[var(--tp-student-soft)] text-[var(--tp-student-accent)] lg:shadow-[inset_3px_0_0_var(--tp-student-accent)]',
   tangerine:
-    'bg-[var(--tp-payment-soft)] text-[var(--tp-payment-accent)] shadow-[inset_3px_0_0_var(--tp-payment-accent)]',
+    'bg-[var(--tp-payment-soft)] text-[var(--tp-payment-accent)] lg:shadow-[inset_3px_0_0_var(--tp-payment-accent)]',
   emerald:
-    'bg-[var(--tp-live-soft)] text-[var(--tp-live-accent)] shadow-[inset_3px_0_0_var(--tp-live-accent)]',
+    'bg-[var(--tp-live-soft)] text-[var(--tp-live-accent)] lg:shadow-[inset_3px_0_0_var(--tp-live-accent)]',
   amber:
-    'bg-[var(--tp-coupon-soft)] text-[var(--tp-coupon-accent)] shadow-[inset_3px_0_0_var(--tp-coupon-accent)]',
-  rose: 'bg-[var(--tp-sms-soft)] text-[var(--tp-sms-accent)] shadow-[inset_3px_0_0_var(--tp-sms-accent)]',
+    'bg-[var(--tp-coupon-soft)] text-[var(--tp-coupon-accent)] lg:shadow-[inset_3px_0_0_var(--tp-coupon-accent)]',
+  rose: 'bg-[var(--tp-sms-soft)] text-[var(--tp-sms-accent)] lg:shadow-[inset_3px_0_0_var(--tp-sms-accent)]',
   neutral:
-    'bg-[var(--tp-surface-subtle)] text-[var(--tp-ink)] shadow-[inset_3px_0_0_var(--tp-ink)]',
+    'bg-[var(--tp-surface-subtle)] text-[var(--tp-ink)] lg:shadow-[inset_3px_0_0_var(--tp-ink)]',
 };
 
 const BOTTOM_ACTIVE: Record<PortalAccent, string> = {
@@ -213,7 +213,7 @@ export function PortalShell({
             >
               <Icon className="h-[18px] w-[18px] shrink-0" />
               <span className="truncate">{link.label}</span>
-              {active && <ChevronRight className="ml-auto h-4 w-4 shrink-0 opacity-80" />}
+              {active && <ChevronRight className="ml-auto hidden h-4 w-4 shrink-0 opacity-80 lg:block" />}
             </Link>
           );
         })}
