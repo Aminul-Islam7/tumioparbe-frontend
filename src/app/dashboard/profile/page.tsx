@@ -376,7 +376,7 @@ export default function ProfilePage() {
 
       {/* Active Devices */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-4">
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-lg">{t.auth.activeDevices}</CardTitle>
             <CardDescription>
@@ -386,27 +386,42 @@ export default function ProfilePage() {
             </CardDescription>
           </div>
           {activeDevices.length > 1 && (
-            <Button variant="outline" size="sm" onClick={handleRevokeOthers} disabled={revoking}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full shrink-0 sm:w-auto"
+              onClick={handleRevokeOthers}
+              disabled={revoking}
+            >
               <LogOut className="mr-1.5 h-4 w-4" /> Sign out others
             </Button>
           )}
         </CardHeader>
-        <CardContent className="space-y-2">
+        <CardContent className="space-y-2.5">
           {activeDevices.map((d) => (
             <div
               key={d.id}
-              className="flex items-center justify-between rounded-xl border border-border px-3.5 py-2.5 text-sm"
+              className="flex items-start gap-3 rounded-2xl bg-[var(--tp-surface-subtle)] px-4 py-3 text-sm sm:items-center"
             >
-              <div className="flex items-center gap-3">
-                <Laptop className="h-4 w-4 text-muted-foreground" />
-                <div>
-                  <p className="font-medium">{d.deviceLabel}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Active {new Date(d.lastActiveAt).toLocaleString()}
-                  </p>
-                </div>
+              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--tp-surface)] text-[var(--tp-ink-muted)] shadow-sm sm:mt-0">
+                <Laptop className="h-4 w-4" />
               </div>
-              {d.isCurrent && <Badge variant="live">This Device</Badge>}
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-semibold text-[var(--tp-ink)]">{d.deviceLabel}</p>
+                  {d.isCurrent && (
+                    <Badge
+                      variant="live"
+                      className="shrink-0 whitespace-nowrap border-0 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
+                    >
+                      This Device
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-[var(--tp-ink-muted)]">
+                  Active {new Date(d.lastActiveAt).toLocaleString()}
+                </p>
+              </div>
             </div>
           ))}
         </CardContent>
