@@ -10,7 +10,7 @@ import { apiError, handleRouteError } from '@/lib/api/errors';
 const OTP_TTL_MINUTES = 5;
 const COOLDOWN_SECONDS = 60;
 
-export function hashOtp(code: string): string {
+function hashOtp(code: string): string {
   return crypto.createHash('sha256').update(code).digest('hex');
 }
 

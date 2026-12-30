@@ -10,7 +10,7 @@ interface LightDarkSwitchProps {
 }
 
 export default function LightDarkSwitch({ className }: LightDarkSwitchProps) {
-    const { theme, resolvedTheme, setTheme } = useTheme();
+    const { resolvedTheme, setTheme } = useTheme();
     const [mounted, setMounted] = useState(false);
     const [isHovered, setIsHovered] = useState(false);
     const [isTouchDevice, setIsTouchDevice] = useState(false);

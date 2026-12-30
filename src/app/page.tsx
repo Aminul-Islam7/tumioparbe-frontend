@@ -1,322 +1,327 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  ArrowRight,
+  BookOpen,
+  Calendar,
+  Headphones,
+  MessageCircle,
+  ShieldCheck,
+  Sparkles,
+  Video,
+  Receipt,
+  CheckCircle2,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, BookOpen, CheckCircle, Globe, Star, Sparkles, Heart } from 'lucide-react';
-import Logo from '@/components/shared/logo';
-import { isAuthenticated, isAdmin } from '@/lib/auth';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useAuth } from '@/hooks/use-auth';
+import { useI18n } from '@/i18n/provider';
 
-export default function Home() {
-    const router = useRouter();
-    const searchParams = useSearchParams();
-    const [isChecking, setIsChecking] = useState(true);
+interface PublicCourse {
+  id: string;
+  title: string;
+  titleBn: string | null;
+  description: string | null;
+  tuitionFeeBdt: number;
+  admissionFeeBdt: number;
+  allowanceDays: number;
+  annualFeeEnabled: boolean;
+  annualFeeBdt: number;
+  batches: Array<{ id: string; name: string; status: string }>;
+}
 
-    useEffect(() => {
-        // Only redirect if user is logged in AND didn't explicitly navigate here
-        // The "stay" parameter indicates the user intentionally wants to view the home page
-        const stayOnHome = searchParams.get('stay') === 'true';
-        
-        if (!stayOnHome && isAuthenticated()) {
-            // Redirect admin users to admin dashboard, others to regular dashboard
-            if (isAdmin()) {
-                router.replace('/admin/dashboard');
-            } else {
-                router.replace('/dashboard');
-            }
-        } else {
-            setIsChecking(false);
-        }
-    }, [router, searchParams]);
+export default function HomePage() {
+  const { user } = useAuth();
+  const { locale } = useI18n();
+  const [courses, setCourses] = useState<PublicCourse[]>([]);
+  const [loading, setLoading] = useState(true);
 
-    // Show nothing while checking auth (prevents flash of content before redirect)
-    if (isChecking) {
-        return null;
-    }
+  useEffect(() => {
+    fetch('/api/courses')
+      .then((res) => (res.ok ? res.json() : { courses: [] }))
+      .then((data) => setCourses(data.courses ?? []))
+      .catch(() => setCourses([]))
+      .finally(() => setLoading(false));
+  }, []);
 
-    return (
-        <div className="flex flex-col min-h-screen">
-            <main className="flex-1">
-                {/* Hero Section - Vibrant gradient with playful colors */}
-                <section className="relative overflow-hidden bg-gradient-to-br from-primary-100 via-secondary-100 to-lavender-100 dark:from-primary-900/20 dark:via-secondary-900/20 dark:to-lavender-900/20 py-20 md:py-28">
-                    {/* Decorative floating shapes */}
-                    <div className="absolute top-10 left-10 w-20 h-20 rounded-full bg-sunny-200/50 dark:bg-sunny-800/20 blur-xl animate-pulse" />
-                    <div className="absolute bottom-20 right-20 w-32 h-32 rounded-full bg-primary-200/50 dark:bg-primary-800/20 blur-xl animate-pulse delay-150" />
-                    <div className="absolute top-1/2 left-1/4 w-16 h-16 rounded-full bg-secondary-200/50 dark:bg-secondary-800/20 blur-xl animate-pulse delay-300" />
+  const features = [
+    {
+      icon: Video,
+      title: locale === 'bn' ? 'লাইভ গুগল মিট ক্লাসরুম' : 'Live Google Meet Classrooms',
+      desc:
+        locale === 'bn'
+          ? 'ক্লাস শুরুর ১০ মিনিট আগে স্বয়ংক্রিয়ভাবে জয়েন বাটন চালু হয় এবং ক্লিক করলেই অটো অ্যাটেনডেন্স রেকর্ড হয়।'
+          : 'Join buttons light up 10 minutes before class with automatic attendance tracking and instant link expiry.',
+    },
+    {
+      icon: Headphones,
+      title: locale === 'bn' ? 'ইন্টারঅ্যাক্টিভ আবৃত্তি অডিও প্লেয়ার' : 'Interactive Audio Practice Player',
+      desc:
+        locale === 'bn'
+          ? 'গতি নিয়ন্ত্রণ (0.5x–2.0x), ৫ সেকেন্ড স্কিপ এবং A-B লুপ সুবিধা—কবিতা আবৃত্তি অনুশীলনের জন্য বিশেষভাবে তৈরি।'
+          : 'Variable speed (0.5x–2.0x), ±5s jump controls, and A-B section looping built for recitation practice.',
+    },
+    {
+      icon: Receipt,
+      title: locale === 'bn' ? 'সহজ বিকাশ পেমেন্ট ও তাৎক্ষণিক রসিদ' : 'Instant bKash & Printable Receipts',
+      desc:
+        locale === 'bn'
+          ? 'কোনো জটিল বিল নয়—সহজ সাবস্ক্রিপশন অ্যালাউন্স সিস্টেম এবং যেকোনো সময় প্রফেশনাল পিডিএফ রসিদ ডাউনলোড।'
+          : 'Clean allowance-based tuition with instant bKash checkout and downloadable formal PDF/PNG receipts.',
+    },
+    {
+      icon: ShieldCheck,
+      title: locale === 'bn' ? 'অভিভাবক ও শিক্ষক পোর্টাল' : 'Dedicated Parent & Teacher Portals',
+      desc:
+        locale === 'bn'
+          ? 'একটি অ্যাকাউন্ট থেকেই একাধিক সন্তানের ক্লাসরুম, উপস্থিতি, নোটিশ ও পেমেন্ট পরিচালনা করুন সহজে।'
+          : 'Manage multiple children from one parent account while teachers get a clean batch, attendance, and resource hub.',
+    },
+  ];
 
-                    <div className="container relative">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
-                            <div className="space-y-6">
-                                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-sunny-100 dark:bg-sunny-900/30 text-sunny-700 dark:text-sunny-300 text-sm font-medium">
-                                    <Sparkles className="w-4 h-4" />
-                                    <span>Unlock Your Creative Potential!</span>
-                                </div>
-                                <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-heading">
-                                    A Performing and Visual Arts Platform
-                                    <span className="block mt-2 bg-gradient-to-r from-primary to-lavender bg-clip-text text-transparent">
-                                        Only for Kids & Teens
-                                    </span>
-                                </h1>
-                                <p className="text-lg md:text-xl text-body-muted max-w-lg">
-                                    Interactive online courses designed for students in Bangladesh.
-                                    Join our learning platform and unlock your potential.
-                                </p>
-                                <div className="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-4 pt-4">
-                                    <Link href="/courses">
-                                        <Button size="lg" className="w-full sm:w-auto group">
-                                            Explore Courses
-                                            <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
-                                        </Button>
-                                    </Link>
-                                    <Link href="/register">
-                                        <Button
-                                            size="lg"
-                                            variant="outline"
-                                            className="w-full sm:w-auto"
-                                        >
-                                            Register Now
-                                        </Button>
-                                    </Link>
-                                </div>
+  const primaryCtaHref = user
+    ? user.role === 'admin'
+      ? '/admin'
+      : user.role === 'teacher'
+        ? '/teacher'
+        : '/dashboard'
+    : '/register';
 
-                                {/* Trust badges */}
-                                <div className="flex items-center gap-6 pt-4 text-sm text-body-muted">
-                                    <div className="flex items-center gap-1.5">
-                                        <Star className="w-4 h-4 text-sunny-500 fill-sunny-500" />
-                                        <span>4.9/5 Rating</span>
-                                    </div>
-                                    <div className="flex items-center gap-1.5">
-                                        <Heart className="w-4 h-4 text-primary" />
-                                        <span>10k+ Students</span>
-                                    </div>
-                                </div>
-                            </div>
+  const primaryCtaLabel = user
+    ? locale === 'bn'
+      ? 'আমার ড্যাশবোর্ডে যান'
+      : 'Open My Dashboard'
+    : locale === 'bn'
+      ? 'ফ্রি অ্যাকাউন্ট খুলুন'
+      : 'Create Free Account';
 
-                            <div className="relative h-[300px] md:h-[400px] lg:h-[500px]">
-                                <Image
-                                    src="/logo.png"
-                                    alt="Students learning online"
-                                    fill
-                                    className="object-contain drop-shadow-2xl"
-                                    sizes="(max-width: 768px) 300px, (max-width: 1024px) 400px, 500px"
-                                    priority
-                                />
-                            </div>
+  return (
+    <div className="min-h-screen flex flex-col bg-page">
+
+      <main className="flex-1">
+        {/* Hero */}
+        <section className="relative overflow-hidden border-b border-default bg-gradient-to-b from-primary-50/70 via-page to-page dark:from-primary-950/30">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
+            <div className="max-w-3xl mx-auto text-center space-y-6">
+              <Badge variant="course" className="px-3 py-1 text-xs">
+                <Sparkles className="w-3.5 h-3.5 mr-1.5 inline" />
+                {locale === 'bn'
+                  ? 'তুমিও পারবে — অনলাইন ক্লাসরুম ও লার্নিং প্ল্যাটফর্ম'
+                  : 'Tumio Parbe — Online Classroom & Learning Platform'}
+              </Badge>
+
+              <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-heading leading-tight">
+                {locale === 'bn' ? (
+                  <>
+                    শিশুর সৃজনশীল বিকাশ ও{' '}
+                    <span className="text-primary">আবৃত্তি শিক্ষার</span> আধুনিক ক্লাসরুম
+                  </>
+                ) : (
+                  <>
+                    A Modern Classroom for{' '}
+                    <span className="text-primary">Creative Learning</span> &amp; Recitation
+                  </>
+                )}
+              </h1>
+
+              <p className="text-base sm:text-lg text-body-muted max-w-2xl mx-auto leading-relaxed">
+                {locale === 'bn'
+                  ? 'লাইভ গুগল মিট ক্লাস, অনুশীলনের অডিও রিসোর্স, অটোমেটিক অ্যাটেনডেন্স এবং সহজ বিকাশ পেমেন্ট—সবকিছু এখন এক জায়গাতেই।'
+                  : 'Live Google Meet sessions, interactive recitation audio practice, automated attendance, and seamless bKash tuition management—all in one place.'}
+              </p>
+
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                <Link href={primaryCtaHref}>
+                  <Button size="lg" className="w-full sm:w-auto px-7">
+                    {primaryCtaLabel}
+                    <ArrowRight className="w-4 h-4 ml-2" />
+                  </Button>
+                </Link>
+                <a href="#courses">
+                  <Button variant="outline" size="lg" className="w-full sm:w-auto px-7">
+                    <BookOpen className="w-4 h-4 mr-2" />
+                    {locale === 'bn' ? 'কোর্সসমূহ দেখুন' : 'Explore Courses'}
+                  </Button>
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Highlights */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {features.map((item) => (
+              <Card key={item.title} className="border-default hover:shadow-md transition-shadow">
+                <CardHeader className="pb-2">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--tp-course-soft)] text-[var(--tp-course-accent)] flex items-center justify-center mb-2">
+                    <item.icon className="w-5 h-5" />
+                  </div>
+                  <CardTitle className="text-base">{item.title}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-body-muted leading-relaxed">{item.desc}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </section>
+
+        {/* Live Courses */}
+        <section id="courses" className="bg-page-subtle/70 dark:bg-page-subtle/20 border-y border-default py-14 sm:py-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div>
+                <Badge variant="secondary" className="mb-2">
+                  {locale === 'bn' ? 'ভর্তি চলছে' : 'Open for Enrollment'}
+                </Badge>
+                <h2 className="text-2xl sm:text-3xl font-bold text-heading">
+                  {locale === 'bn' ? 'আমাদের চলমান কোর্সসমূহ' : 'Available Courses'}
+                </h2>
+              </div>
+              <Link href="/dashboard/enroll" className="text-sm font-medium text-primary hover:underline inline-flex items-center gap-1">
+                {locale === 'bn' ? 'সরাসরি ভর্তি ফর্মে যান' : 'Go to Enrollment Form'}
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+
+            {loading ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {[1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-64 w-full rounded-2xl" />
+                ))}
+              </div>
+            ) : courses.length === 0 ? (
+              <Card>
+                <CardContent className="py-12 text-center text-body-muted">
+                  {locale === 'bn'
+                    ? 'শীঘ্রই নতুন কোর্স যুক্ত করা হবে। তথ্যের জন্য হোয়াটসঅ্যাপে যোগাযোগ করুন।'
+                    : 'New courses will be published soon. Contact us on WhatsApp for upcoming batches.'}
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {courses.map((course) => {
+                  const openBatches = (course.batches ?? []).filter((b) => b.status === 'active');
+                  return (
+                    <Card
+                      key={course.id}
+                      className="flex flex-col justify-between border-default hover:border-[var(--tp-course-accent)] transition-colors"
+                    >
+                      <CardHeader>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <Badge variant="course">
+                            <Calendar className="w-3 h-3 mr-1 inline" />
+                            {course.allowanceDays} {locale === 'bn' ? 'দিনের অ্যাক্সেস' : 'days access'}
+                          </Badge>
+                          <Badge variant="outline">
+                            {openBatches.length} {locale === 'bn' ? 'টি ব্যাচ' : 'batches'}
+                          </Badge>
                         </div>
-                    </div>
-                </section>
-
-                {/* Features Section */}
-                <section className="py-16 md:py-24 bg-page-subtle dark:bg-page">
-                    <div className="container">
-                        <div className="text-center max-w-3xl mx-auto mb-16">
-                            <span className="inline-block px-4 py-1.5 rounded-full bg-secondary-100 dark:bg-secondary-900/30 text-secondary-600 dark:text-secondary-400 text-sm font-medium mb-4">
-                                Why Choose Us?
+                        <CardTitle className="text-lg">
+                          {locale === 'bn' && course.titleBn ? course.titleBn : course.title}
+                        </CardTitle>
+                        {course.description && (
+                          <CardDescription className="line-clamp-3">{course.description}</CardDescription>
+                        )}
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        <div className="rounded-xl bg-page-subtle p-3 space-y-1.5 text-sm">
+                          <div className="flex items-center justify-between">
+                            <span className="text-body-muted">
+                              {locale === 'bn' ? 'মাসিক টিউশন ফি' : 'Tuition Fee'}
                             </span>
-                            <h2 className="text-3xl md:text-4xl font-bold mb-6 text-heading">
-                                Why Choose Tumio Parbe?
-                            </h2>
-                            <p className="text-lg text-body-muted">
-                                Our platform is designed to provide the best learning experience for
-                                students in Bangladesh
-                            </p>
+                            <span className="font-bold text-heading">৳{course.tuitionFeeBdt.toLocaleString()}</span>
+                          </div>
+                          {course.admissionFeeBdt > 0 && (
+                            <div className="flex items-center justify-between text-xs text-body-muted">
+                              <span>{locale === 'bn' ? 'ভর্তি ফি (এককালীন)' : 'Admission Fee (one-time)'}</span>
+                              <span>৳{course.admissionFeeBdt.toLocaleString()}</span>
+                            </div>
+                          )}
+                          {course.annualFeeEnabled && course.annualFeeBdt > 0 && (
+                            <div className="flex items-center justify-between text-xs text-body-muted">
+                              <span>
+                                {locale === 'bn' ? 'বার্ষিক সেশন ও প্ল্যাটফর্ম ফি' : 'Annual Platform & Session Fee'}
+                              </span>
+                              <span>৳{course.annualFeeBdt.toLocaleString()}/yr</span>
+                            </div>
+                          )}
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                            {/* Feature 1 - Sky themed */}
-                            <div className="group bg-card-courses-bg border border-card-courses-border p-8 rounded-card shadow-card hover:shadow-sky transition-all duration-normal hover:-translate-y-1">
-                                <div className="h-14 w-14 bg-secondary-200 dark:bg-secondary-800/50 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                                    <Globe className="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
-                                </div>
-                                <h3 className="text-xl font-semibold mb-3 text-heading">
-                                    Accessible Learning
-                                </h3>
-                                <p className="text-body-muted">
-                                    Access courses from anywhere with internet connection, on any
-                                    device
-                                </p>
-                            </div>
-
-                            {/* Feature 2 - Lavender themed */}
-                            <div className="group bg-card-assignments-bg border border-card-assignments-border p-8 rounded-card shadow-card hover:shadow-lavender transition-all duration-normal hover:-translate-y-1">
-                                <div className="h-14 w-14 bg-lavender-200 dark:bg-lavender-800/50 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                                    <BookOpen className="h-7 w-7 text-lavender-600 dark:text-lavender-400" />
-                                </div>
-                                <h3 className="text-xl font-semibold mb-3 text-heading">
-                                    Quality Content
-                                </h3>
-                                <p className="text-body-muted">
-                                    Courses designed by expert teachers following the national
-                                    curriculum
-                                </p>
-                            </div>
-
-                            {/* Feature 3 - Sunny themed */}
-                            <div className="group bg-card-schedule-bg border border-card-schedule-border p-8 rounded-card shadow-card hover:shadow-sunny transition-all duration-normal hover:-translate-y-1">
-                                <div className="h-14 w-14 bg-sunny-200 dark:bg-sunny-800/50 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                                    <CheckCircle className="h-7 w-7 text-sunny-600 dark:text-sunny-400" />
-                                </div>
-                                <h3 className="text-xl font-semibold mb-3 text-heading">
-                                    Interactive Learning
-                                </h3>
-                                <p className="text-body-muted">
-                                    Engage with teachers and fellow students through live classes
-                                    and discussions
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                {/* CTA Section - Gradient with glow */}
-                <section className="relative py-20 overflow-hidden">
-                    {/* Gradient background */}
-                    <div className="absolute inset-0 bg-gradient-to-r from-primary via-primary-dark to-lavender" />
-
-                    {/* Decorative elements */}
-                    <div className="absolute top-0 left-1/4 w-64 h-64 bg-white/10 rounded-full blur-3xl" />
-                    <div className="absolute bottom-0 right-1/4 w-48 h-48 bg-white/10 rounded-full blur-3xl" />
-
-                    <div className="container relative text-center">
-                        <h2 className="text-3xl md:text-4xl font-bold text-white mb-6">
-                            Ready to start learning?
-                        </h2>
-                        <p className="text-white/90 text-lg max-w-2xl mx-auto mb-8">
-                            Join thousands of students already learning with Tumio Parbe
-                        </p>
-                        <Link href="/register">
-                            <Button
-                                size="lg"
-                                variant="secondary"
-                                className="shadow-lg hover:shadow-xl"
-                            >
-                                Get Started Today
-                                <ArrowRight className="ml-2 h-4 w-4" />
-                            </Button>
+                        <Link
+                          href={user ? `/dashboard/enroll?course=${course.id}` : `/register?next=${encodeURIComponent(`/dashboard/enroll?course=${course.id}`)}`}
+                          className="block"
+                        >
+                          <Button className="w-full">
+                            <CheckCircle2 className="w-4 h-4 mr-2" />
+                            {locale === 'bn' ? 'এই কোর্সে ভর্তি হোন' : 'Enroll in This Course'}
+                          </Button>
                         </Link>
-                    </div>
-                </section>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
 
-                {/* Footer */}
-                <footer className="bg-neutral-900 dark:bg-neutral-950 text-white py-12">
-                    <div className="container">
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-                            <div>
-                                <Logo size="medium" />
-                                <p className="mt-4 text-neutral-400 text-sm">
-                                    Empowering students across Bangladesh with quality education
-                                </p>
-                            </div>
+        {/* WhatsApp Support CTA */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+          <Card className="bg-gradient-to-r from-primary/10 via-secondary/10 to-primary/5 border-primary/20">
+            <CardContent className="py-8 px-6 flex flex-col md:flex-row items-center justify-between gap-6">
+              <div className="space-y-1 text-center md:text-left">
+                <h3 className="text-xl font-bold text-heading">
+                  {locale === 'bn' ? 'ভর্তি বা পেমেন্ট নিয়ে কোনো প্রশ্ন আছে?' : 'Have questions about enrollment or fees?'}
+                </h3>
+                <p className="text-sm text-body-muted">
+                  {locale === 'bn'
+                    ? 'আমাদের হেল্পলাইনে হোয়াটসঅ্যাপ মেসেজ করুন—আমরা দ্রুত সহায়তা করব ইন শা আল্লাহ।'
+                    : 'Reach out to our support team on WhatsApp and we will assist you promptly.'}
+                </p>
+              </div>
+              <a
+                href="https://wa.me/8801841257770"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="shrink-0"
+              >
+                <Button size="lg" variant="default" className="gap-2">
+                  <MessageCircle className="w-4 h-4" />
+                  WhatsApp: +880 1841-257770
+                </Button>
+              </a>
+            </CardContent>
+          </Card>
+        </section>
+      </main>
 
-                            <div>
-                                <h4 className="font-semibold text-lg mb-4">Quick Links</h4>
-                                <ul className="space-y-2 text-sm text-neutral-400">
-                                    <li>
-                                        <Link
-                                            href="/courses"
-                                            className="hover:text-primary-light transition-colors"
-                                        >
-                                            All Courses
-                                        </Link>
-                                    </li>
-                                    <li>
-                                        <Link
-                                            href="/about"
-                                            className="hover:text-primary-light transition-colors"
-                                        >
-                                            About Us
-                                        </Link>
-                                    </li>
-                                    <li>
-                                        <Link
-                                            href="/contact"
-                                            className="hover:text-primary-light transition-colors"
-                                        >
-                                            Contact
-                                        </Link>
-                                    </li>
-                                </ul>
-                            </div>
-
-                            <div>
-                                <h4 className="font-semibold text-lg mb-4">Legal</h4>
-                                <ul className="space-y-2 text-sm text-neutral-400">
-                                    <li>
-                                        <Link
-                                            href="/privacy"
-                                            className="hover:text-primary-light transition-colors"
-                                        >
-                                            Privacy Policy
-                                        </Link>
-                                    </li>
-                                    <li>
-                                        <Link
-                                            href="/terms"
-                                            className="hover:text-primary-light transition-colors"
-                                        >
-                                            Terms of Service
-                                        </Link>
-                                    </li>
-                                    <li>
-                                        <Link
-                                            href="/refund"
-                                            className="hover:text-primary-light transition-colors"
-                                        >
-                                            Refund Policy
-                                        </Link>
-                                    </li>
-                                </ul>
-                            </div>
-
-                            <div>
-                                <h4 className="font-semibold text-lg mb-4">Contact Us</h4>
-                                <p className="text-sm text-neutral-400 mb-2">
-                                    support@tumioparbe.com
-                                </p>
-                                <p className="text-sm text-neutral-400">+880 1XXXXXXXXX</p>
-                                <div className="flex space-x-4 mt-4">
-                                    <a
-                                        href="https://facebook.com"
-                                        target="_blank"
-                                        rel="noopener"
-                                        className="text-neutral-400 hover:text-primary-light transition-colors"
-                                    >
-                                        <span className="sr-only">Facebook</span>
-                                        <svg
-                                            className="h-5 w-5"
-                                            fill="currentColor"
-                                            viewBox="0 0 24 24"
-                                        >
-                                            <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" />
-                                        </svg>
-                                    </a>
-                                    <a
-                                        href="https://youtube.com"
-                                        target="_blank"
-                                        rel="noopener"
-                                        className="text-neutral-400 hover:text-primary-light transition-colors"
-                                    >
-                                        <span className="sr-only">YouTube</span>
-                                        <svg
-                                            className="h-5 w-5"
-                                            fill="currentColor"
-                                            viewBox="0 0 24 24"
-                                        >
-                                            <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
-                                        </svg>
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="border-t border-neutral-800 mt-12 pt-8 text-center text-sm text-neutral-500">
-                            <p>© {new Date().getFullYear()} Tumio Parbe. All rights reserved.</p>
-                        </div>
-                    </div>
-                </footer>
-            </main>
+      <footer className="border-t border-default bg-card py-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-body-muted">
+          <p>© {new Date().getFullYear()} তুমিও পারবে (Tumio Parbe). All rights reserved.</p>
+          <div className="flex items-center gap-4">
+            <Link href="/login" className="hover:text-heading transition-colors">
+              {locale === 'bn' ? 'লগইন' : 'Sign In'}
+            </Link>
+            <Link href="/register" className="hover:text-heading transition-colors">
+              {locale === 'bn' ? 'রেজিস্ট্রেশন' : 'Register'}
+            </Link>
+            <a
+              href="https://wa.me/8801841257770"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-heading transition-colors"
+            >
+              WhatsApp Support
+            </a>
+          </div>
         </div>
-    );
+      </footer>
+    </div>
+  );
 }
