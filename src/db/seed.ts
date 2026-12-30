@@ -181,7 +181,7 @@ async function seed() {
             role: 'admin',
             accountType: 'self',
             maxDevices: null,
-            preferredLang: 'bn',
+            preferredLang: 'en',
             isActive: true,
         });
         await db.insert(accounts).values({

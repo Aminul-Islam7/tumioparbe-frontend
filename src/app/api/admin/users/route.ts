@@ -140,7 +140,7 @@ export async function POST(req: Request) {
       role: data.role,
       accountType: data.accountType,
       maxDevices,
-      preferredLang: 'bn',
+      preferredLang: 'en',
       isActive: true,
     });
 

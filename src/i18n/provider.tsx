@@ -20,15 +20,15 @@ interface I18nContextValue {
 }
 
 const I18nContext = createContext<I18nContextValue>({
-  locale: 'bn',
-  t: bn,
+  locale: 'en',
+  t: en,
   setLocale: () => {},
   toggleLocale: () => {},
 });
 
 export function I18nProvider({
   children,
-  initialLocale = 'bn',
+  initialLocale = 'en',
 }: {
   children: React.ReactNode;
   initialLocale?: Locale;

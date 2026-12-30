@@ -36,7 +36,7 @@ export const users = pgTable(
         role: userRoleEnum('role').notNull().default('user'),
         accountType: accountTypeEnum('account_type').notNull().default('parent'),
         maxDevices: integer('max_devices'), // Default 2 for role='user'; null = unlimited for teacher/admin
-        preferredLang: languageEnum('preferred_lang').notNull().default('bn'),
+        preferredLang: languageEnum('preferred_lang').notNull().default('en'),
         isActive: boolean('is_active').notNull().default(true),
         createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
         updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
