@@ -61,6 +61,7 @@ interface OverviewResponse {
     activeCount: number;
     expiredCount: number;
   };
+  children: Array<{ id: string; name: string; isSelf: boolean }>;
   enrollments: EnrollmentPreview[];
 }
 
@@ -160,6 +161,7 @@ export default function DashboardPage() {
   }
 
   const summary = overview?.summary ?? { childrenCount: 0, activeCount: 0, expiredCount: 0 };
+  const childrenList = overview?.children ?? [];
   const isSelf = user?.accountType === 'self';
 
   return (
@@ -431,13 +433,13 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="rounded-2xl bg-[var(--tp-surface)]/80 px-4 py-3 text-sm text-[var(--tp-ink)] flex flex-wrap gap-2">
-            {enrollments.length > 0 ? (
-              Array.from(new Set(enrollments.map((e) => e.student.name))).map((name) => (
+            {childrenList.length > 0 ? (
+              childrenList.map((child) => (
                 <span
-                  key={name}
+                  key={child.id}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[var(--tp-student-soft)] px-3 py-1 text-xs font-semibold text-[var(--tp-student-accent)]"
                 >
-                  <User className="h-3 w-3" /> {name}
+                  <User className="h-3 w-3" /> {child.name}
                 </span>
               ))
             ) : (

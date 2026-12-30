@@ -31,6 +31,7 @@ export async function GET() {
         activeCount: 0,
         expiredCount: 0,
       },
+      children: [],
       enrollments: [],
     });
   }
@@ -152,12 +153,20 @@ export async function GET() {
   const activeCount = enriched.filter((e) => e.accessState.hasAccess).length;
   const expiredCount = enriched.filter((e) => !e.accessState.hasAccess).length;
 
+  const childProfiles = userStudents.filter((s) => !s.isSelf);
+  const displayedChildren = childProfiles.length > 0 ? childProfiles : userStudents;
+
   return NextResponse.json({
     summary: {
-      childrenCount: userStudents.filter((s) => !s.isSelf).length || userStudents.length,
+      childrenCount: displayedChildren.length,
       activeCount,
       expiredCount,
     },
+    children: displayedChildren.map((s) => ({
+      id: s.id,
+      name: s.name,
+      isSelf: s.isSelf,
+    })),
     enrollments: enriched,
   });
 }
