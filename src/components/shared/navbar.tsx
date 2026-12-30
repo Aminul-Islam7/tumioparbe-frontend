@@ -87,14 +87,6 @@ export default function Navbar() {
           <Link href="/#support" className={navLinkClass('/#support')}>
             {locale === 'bn' ? 'যোগাযোগ' : 'Contact'}
           </Link>
-          {user && (
-            <Link href="/dashboard" className={navLinkClass('/dashboard')}>
-              <span className="inline-flex items-center gap-1.5">
-                <LayoutDashboard className="h-4 w-4" />
-                {t.nav.dashboard}
-              </span>
-            </Link>
-          )}
           {user && (user.role === 'teacher' || user.role === 'admin') && (
             <Link href="/teacher" className={navLinkClass('/teacher')}>
               <span className="inline-flex items-center gap-1.5">

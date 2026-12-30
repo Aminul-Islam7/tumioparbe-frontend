@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 export interface AuthUser {
   id: string;
@@ -24,10 +24,26 @@ export interface ActiveDevice {
   lastActiveAt: string;
 }
 
-export function useAuth() {
-  const [user, setUser] = useState<AuthUser | null>(null);
+interface AuthContextValue {
+  user: AuthUser | null;
+  activeDevices: ActiveDevice[];
+  loading: boolean;
+  refresh: () => Promise<AuthUser | null>;
+  logout: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({
+  children,
+  initialUser = null,
+}: {
+  children: React.ReactNode;
+  initialUser?: AuthUser | null;
+}) {
+  const [user, setUser] = useState<AuthUser | null>(initialUser);
   const [activeDevices, setActiveDevices] = useState<ActiveDevice[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -40,7 +56,7 @@ export function useAuth() {
       const data = await res.json();
       setUser(data.user ?? null);
       setActiveDevices(data.activeDevices ?? []);
-      return data.user as AuthUser;
+      return (data.user as AuthUser) ?? null;
     } catch {
       setUser(null);
       return null;
@@ -49,15 +65,64 @@ export function useAuth() {
     }
   }, []);
 
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
   const logout = useCallback(async () => {
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
     setUser(null);
     setActiveDevices([]);
   }, []);
 
-  return { user, activeDevices, loading, refresh, logout };
+  return React.createElement(
+    AuthContext.Provider,
+    { value: { user, activeDevices, loading, refresh, logout } },
+    children
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  const [fallbackUser, setFallbackUser] = useState<AuthUser | null>(null);
+  const [fallbackDevices, setFallbackDevices] = useState<ActiveDevice[]>([]);
+  const [fallbackLoading, setFallbackLoading] = useState(!ctx);
+
+  const fallbackRefresh = useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/me', { credentials: 'include' });
+      if (!res.ok) {
+        setFallbackUser(null);
+        setFallbackDevices([]);
+        return null;
+      }
+      const data = await res.json();
+      setFallbackUser(data.user ?? null);
+      setFallbackDevices(data.activeDevices ?? []);
+      return (data.user as AuthUser) ?? null;
+    } catch {
+      setFallbackUser(null);
+      return null;
+    } finally {
+      setFallbackLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!ctx) {
+      void fallbackRefresh();
+    }
+  }, [ctx, fallbackRefresh]);
+
+  const fallbackLogout = useCallback(async () => {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    setFallbackUser(null);
+    setFallbackDevices([]);
+  }, []);
+
+  if (ctx) return ctx;
+
+  return {
+    user: fallbackUser,
+    activeDevices: fallbackDevices,
+    loading: fallbackLoading,
+    refresh: fallbackRefresh,
+    logout: fallbackLogout,
+  };
 }

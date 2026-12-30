@@ -40,8 +40,10 @@ export function I18nProvider({
       const saved = window.localStorage.getItem(STORAGE_KEY) as Locale | null;
       if (saved === 'bn' || saved === 'en') {
         setLocaleState(saved);
+        document.cookie = `tp_locale=${saved}; path=/; max-age=31536000; samesite=lax`;
         document.documentElement.lang = saved;
       } else {
+        document.cookie = `tp_locale=${initialLocale}; path=/; max-age=31536000; samesite=lax`;
         document.documentElement.lang = initialLocale;
       }
     } catch {
