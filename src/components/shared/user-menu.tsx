@@ -85,7 +85,7 @@ export function UserMenu({
   if (!user) return null;
 
   const firstName = user.name.trim().split(/\s+/)[0] || user.name;
-  const secondaryText = user.contactEmail || user.phone;
+  const secondaryText = user.phone;
 
   const handleLogout = async () => {
     setOpen(false);
@@ -141,7 +141,12 @@ export function UserMenu({
             className="fixed z-50 w-64 origin-top-right overflow-hidden rounded-2xl border border-white/60 bg-white/75 shadow-[0_12px_40px_rgba(15,23,42,0.14)] backdrop-blur-xl dark:border-slate-700/60 dark:bg-slate-900/75 dark:shadow-[0_16px_48px_rgba(0,0,0,0.55)]"
           >
           {/* Header */}
-          <div className="flex items-center gap-3 px-4 py-3.5">
+          <Link
+            href={profileHref}
+            onClick={() => setOpen(false)}
+            role="menuitem"
+            className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-[var(--tp-surface-subtle)]/70"
+          >
             <span
               className={cn(
                 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full',
@@ -154,7 +159,7 @@ export function UserMenu({
               <p className="truncate text-sm font-bold text-[var(--tp-ink)]">{user.name}</p>
               <p className="truncate text-xs text-[var(--tp-ink-muted)]">{secondaryText}</p>
             </div>
-          </div>
+          </Link>
 
           <div className="border-t border-slate-200/70 dark:border-slate-800/80" />
 
