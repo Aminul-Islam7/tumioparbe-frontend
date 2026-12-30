@@ -66,6 +66,10 @@ export interface Dictionary {
     passwordPlaceholder: string;
     confirmPasswordLabel: string;
     fullNameLabel: string;
+    districtLabel: string;
+    districtPlaceholder: string;
+    facebookOptionalLabel: string;
+    facebookPlaceholder: string;
     emailOptionalLabel: string;
     emailHint: string;
     accountTypeLabel: string;

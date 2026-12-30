@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { useI18n } from '@/i18n/provider';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
+import { CustomSelect } from '@/components/ui/custom-select';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { CardSkeleton } from '@/components/ui/skeleton';
@@ -225,53 +226,45 @@ function EnrollCheckoutInner() {
                     </Button>
                   </Link>
                 ) : (
-                  <select
+                  <CustomSelect
                     value={selectedStudentId}
-                    onChange={(e) => setSelectedStudentId(e.target.value)}
-                    className="flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
-                  >
-                    {students.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} {s.isSelf ? '(Self)' : ''}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setSelectedStudentId}
+                    options={students.map((s) => ({
+                      value: s.id,
+                      label: `${s.name}${s.isSelf ? ' (Self)' : ''}`,
+                    }))}
+                  />
                 )}
               </div>
 
               <div className="space-y-1.5">
                 <Label>{t.nav.courses}</Label>
-                <select
+                <CustomSelect
                   value={selectedCourseId}
-                  onChange={(e) => {
-                    const nextId = e.target.value;
+                  onChange={(nextId) => {
                     setSelectedCourseId(nextId);
                     const nextCourse = courses.find((c) => c.id === nextId);
                     setSelectedBatchId(nextCourse?.batches[0]?.id || '');
                   }}
-                  className="flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
-                >
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {locale === 'bn' && c.nameBn ? c.nameBn : c.name}
-                    </option>
-                  ))}
-                </select>
+                  options={courses.map((c) => ({
+                    value: c.id,
+                    label: locale === 'bn' && c.nameBn ? c.nameBn : c.name,
+                  }))}
+                />
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
                 <Label>{locale === 'bn' ? 'ব্যাচ নির্বাচন করুন' : 'Select Batch'}</Label>
-                <select
+                <CustomSelect
                   value={selectedBatchId}
-                  onChange={(e) => setSelectedBatchId(e.target.value)}
-                  className="flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
-                >
-                  {(selectedCourse?.batches ?? []).map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name} {b.timingDisplay ? `— ${b.timingDisplay}` : ''}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedBatchId}
+                  placeholder={locale === 'bn' ? 'ব্যাচ সিলেক্ট করুন' : 'Select a batch'}
+                  options={(selectedCourse?.batches ?? []).map((b) => ({
+                    value: b.id,
+                    label: b.name,
+                    description: b.timingDisplay || undefined,
+                  }))}
+                />
               </div>
             </div>
           )}

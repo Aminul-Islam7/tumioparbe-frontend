@@ -27,6 +27,14 @@ const actionSchema = z.discriminatedUnion('action', [
     targetBatchId: z.string().uuid(),
     preserveOriginalTuitionFee: z.boolean().default(true),
   }),
+  z.object({
+    action: z.literal('update_fee'),
+    tuitionFeeOverride: z.coerce.number().min(0).max(100000).nullable(),
+  }),
+  z.object({
+    action: z.literal('set_active'),
+    isActive: z.boolean(),
+  }),
 ]);
 
 export async function POST(
@@ -134,6 +142,45 @@ export async function POST(
       });
 
       return NextResponse.json({ success: true, waivedYear: year });
+    }
+
+    if (parsed.action === 'update_fee') {
+      const feeVal =
+        parsed.tuitionFeeOverride !== null ? parsed.tuitionFeeOverride.toFixed(2) : null;
+      await db
+        .update(enrollments)
+        .set({ tuitionFeeOverride: feeVal, updatedAt: now })
+        .where(eq(enrollments.id, enrollment.id));
+
+      await logActivity({
+        actorUserId: guard.session.user.id,
+        actionType: 'admin.enrollment_fee_updated',
+        severity: 'critical',
+        entityType: 'enrollment',
+        entityId: enrollment.id,
+        metadata: { tuitionFeeOverride: feeVal },
+        ipAddress,
+      });
+
+      return NextResponse.json({ success: true, tuitionFeeOverride: feeVal });
+    }
+
+    if (parsed.action === 'set_active') {
+      await db
+        .update(enrollments)
+        .set({ isActive: parsed.isActive, updatedAt: now })
+        .where(eq(enrollments.id, enrollment.id));
+
+      await logActivity({
+        actorUserId: guard.session.user.id,
+        actionType: parsed.isActive ? 'admin.enrollment_reactivated' : 'admin.enrollment_deactivated',
+        severity: 'critical',
+        entityType: 'enrollment',
+        entityId: enrollment.id,
+        ipAddress,
+      });
+
+      return NextResponse.json({ success: true, isActive: parsed.isActive });
     }
 
     // transfer_batch

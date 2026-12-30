@@ -1,10 +1,94 @@
 import { NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { batchSchedules, batches } from '@/db/schema';
+import {
+  batchSchedules,
+  batches,
+  courses,
+  enrollments,
+  students,
+  teacherAssignments,
+  users,
+} from '@/db/schema';
 import { requireAdmin } from '@/lib/auth/rbac';
 import { batchSchema } from '@/lib/validators/academy';
 import { apiError, handleRouteError } from '@/lib/api/errors';
+
+export async function GET(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard.response;
+
+  const { id } = await context.params;
+  const [batch] = await db.select().from(batches).where(eq(batches.id, id)).limit(1);
+  if (!batch) return apiError('Batch not found.', 404);
+
+  const [[course], schedules, roster, assignments, allBatchesInCourse] = await Promise.all([
+    db.select().from(courses).where(eq(courses.id, batch.courseId)).limit(1),
+    db.select().from(batchSchedules).where(eq(batchSchedules.batchId, id)),
+    db
+      .select({
+        enrollmentId: enrollments.id,
+        studentId: students.id,
+        studentName: students.name,
+        studentDob: students.dateOfBirth,
+        parentId: users.id,
+        parentName: users.name,
+        parentPhone: users.phone,
+        tuitionFeeOverride: enrollments.tuitionFeeOverride,
+        accessEndsAt: enrollments.accessEndsAt,
+        isActive: enrollments.isActive,
+        enrolledAt: enrollments.enrolledAt,
+      })
+      .from(enrollments)
+      .innerJoin(students, eq(enrollments.studentId, students.id))
+      .innerJoin(users, eq(students.parentId, users.id))
+      .where(eq(enrollments.batchId, id))
+      .orderBy(desc(enrollments.enrolledAt)),
+    db
+      .select({
+        id: teacherAssignments.id,
+        teacherId: teacherAssignments.teacherId,
+        teacherName: users.name,
+        teacherPhone: users.phone,
+      })
+      .from(teacherAssignments)
+      .innerJoin(users, eq(teacherAssignments.teacherId, users.id))
+      .where(eq(teacherAssignments.batchId, id)),
+    db
+      .select({ id: batches.id, name: batches.name, timingDisplay: batches.timingDisplay })
+      .from(batches)
+      .where(eq(batches.courseId, batch.courseId)),
+  ]);
+
+  const nowYear = new Date().getFullYear();
+
+  return NextResponse.json({
+    batch,
+    course,
+    schedules,
+    siblingBatches: allBatchesInCourse.filter((b) => b.id !== id),
+    teachers: assignments,
+    roster: roster.map((r) => {
+      const feeSource =
+        r.tuitionFeeOverride !== null
+          ? 'individual'
+          : batch.tuitionFeeOverride !== null
+            ? 'batch'
+            : 'course';
+      const effectiveFee =
+        r.tuitionFeeOverride ?? batch.tuitionFeeOverride ?? course?.tuitionFee ?? '0';
+      return {
+        ...r,
+        age: r.studentDob ? nowYear - new Date(r.studentDob).getFullYear() : null,
+        effectiveFee,
+        feeSource,
+      };
+    }),
+  });
+}
 
 export async function PATCH(
   req: Request,

@@ -1,257 +1,502 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Loader2 } from 'lucide-react';
+import Link from 'next/link';
+import {
+  BookOpen,
+  Edit3,
+  Loader2,
+  Lock,
+  Plus,
+  Trash2,
+  Unlock,
+  Users,
+} from 'lucide-react';
 import { toast } from 'sonner';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input, Label } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input, Label, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { CardSkeleton } from '@/components/ui/skeleton';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
-interface Course {
+interface BatchRow {
+  id: string;
+  courseId: string;
+  name: string;
+  timingDisplay: string;
+  isVisible: boolean;
+}
+
+interface CourseRow {
   id: string;
   slug: string;
   name: string;
   nameBn: string | null;
+  description: string | null;
+  descriptionBn: string | null;
   admissionFee: string;
   tuitionFee: string;
   allowanceDays: number;
   annualFeeEnabled: boolean;
   annualFeeAmount: string;
   isActive: boolean;
-  batches: Array<{ id: string; name: string; timingDisplay: string }>;
+  batches: BatchRow[];
 }
 
 export default function AdminCoursesPage() {
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [slug, setSlug] = useState('');
-  const [name, setName] = useState('');
-  const [nameBn, setNameBn] = useState('');
-  const [admissionFee, setAdmissionFee] = useState('500');
-  const [tuitionFee, setTuitionFee] = useState('1000');
-  const [allowanceDays, setAllowanceDays] = useState('30');
-  const [annualEnabled, setAnnualEnabled] = useState(false);
-  const [annualAmount, setAnnualAmount] = useState('500');
-  const [saving, setSaving] = useState(false);
+  const [courses, setCourses] = useState<CourseRow[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // Batch quick-add
-  const [batchCourseId, setBatchCourseId] = useState('');
-  const [batchName, setBatchName] = useState('');
-  const [batchTiming, setBatchTiming] = useState('');
-  const [batchWhatsapp, setBatchWhatsapp] = useState('');
+  const [courseModalOpen, setCourseModalOpen] = useState(false);
+  const [editingCourse, setEditingCourse] = useState<CourseRow | null>(null);
+  const [cForm, setCForm] = useState({
+    slug: '',
+    name: '',
+    nameBn: '',
+    description: '',
+    admissionFee: '500',
+    tuitionFee: '1000',
+    allowanceDays: '30',
+    annualFeeEnabled: false,
+    annualFeeAmount: '500',
+    isActive: true,
+  });
+  const [savingCourse, setSavingCourse] = useState(false);
+
+  const [batchModalCourseId, setBatchModalCourseId] = useState<string | null>(null);
+  const [bForm, setBForm] = useState({ name: '', timingDisplay: '', whatsappGroupLink: '' });
+  const [savingBatch, setSavingBatch] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await fetch('/api/courses?all=true');
-    const data = await res.json();
-    const list: Course[] = data.courses ?? [];
-    setCourses(list);
-    if (!batchCourseId && list[0]) setBatchCourseId(list[0].id);
-  }, [batchCourseId]);
+    try {
+      const res = await fetch('/api/courses?all=true');
+      const data = await res.json();
+      setCourses(data.courses ?? []);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const handleCreateCourse = async (e: React.FormEvent) => {
+  const openNewCourse = () => {
+    setEditingCourse(null);
+    setCForm({
+      slug: '',
+      name: '',
+      nameBn: '',
+      description: '',
+      admissionFee: '500',
+      tuitionFee: '1000',
+      allowanceDays: '30',
+      annualFeeEnabled: false,
+      annualFeeAmount: '500',
+      isActive: true,
+    });
+    setCourseModalOpen(true);
+  };
+
+  const openEditCourse = (c: CourseRow) => {
+    setEditingCourse(c);
+    setCForm({
+      slug: c.slug,
+      name: c.name,
+      nameBn: c.nameBn || '',
+      description: c.description || '',
+      admissionFee: String(Number(c.admissionFee)),
+      tuitionFee: String(Number(c.tuitionFee)),
+      allowanceDays: String(c.allowanceDays),
+      annualFeeEnabled: c.annualFeeEnabled,
+      annualFeeAmount: String(Number(c.annualFeeAmount)),
+      isActive: c.isActive,
+    });
+    setCourseModalOpen(true);
+  };
+
+  const saveCourse = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
+    setSavingCourse(true);
     try {
-      const res = await fetch('/api/courses', {
+      const url = editingCourse ? `/api/courses/${editingCourse.id}` : '/api/courses';
+      const method = editingCourse ? 'PATCH' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slug: cForm.slug.trim().toLowerCase(),
+          name: cForm.name.trim(),
+          nameBn: cForm.nameBn.trim(),
+          description: cForm.description.trim(),
+          admissionFee: Number(cForm.admissionFee),
+          tuitionFee: Number(cForm.tuitionFee),
+          allowanceDays: Number(cForm.allowanceDays),
+          annualFeeEnabled: cForm.annualFeeEnabled,
+          annualFeeAmount: Number(cForm.annualFeeAmount),
+          audienceType: 'kids',
+          isActive: cForm.isActive,
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        toast.error(d.error || 'Could not save course.');
+        return;
+      }
+      toast.success(editingCourse ? 'Course updated.' : 'Course created.');
+      setCourseModalOpen(false);
+      void load();
+    } finally {
+      setSavingCourse(false);
+    }
+  };
+
+  const deleteCourse = async (id: string) => {
+    if (!confirm('Delete this course and all its batches?')) return;
+    const res = await fetch(`/api/courses/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      toast.success('Course deleted.');
+      void load();
+    } else {
+      toast.error('Cannot delete course (check active enrollments).');
+    }
+  };
+
+  const saveBatch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!batchModalCourseId) return;
+    setSavingBatch(true);
+    try {
+      const res = await fetch('/api/batches', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          slug: slug.trim().toLowerCase(),
-          name: name.trim(),
-          nameBn: nameBn.trim(),
-          admissionFee: Number(admissionFee),
-          tuitionFee: Number(tuitionFee),
-          allowanceDays: Number(allowanceDays),
-          annualFeeEnabled: annualEnabled,
-          annualFeeAmount: Number(annualAmount),
-          audienceType: 'kids',
-          isActive: true,
+          courseId: batchModalCourseId,
+          name: bForm.name.trim(),
+          timingDisplay: bForm.timingDisplay.trim(),
+          whatsappGroupLink: bForm.whatsappGroupLink.trim(),
+          isVisible: true,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error || 'Could not create course.');
-        return;
+      if (res.ok) {
+        toast.success('Batch added.');
+        setBatchModalCourseId(null);
+        setBForm({ name: '', timingDisplay: '', whatsappGroupLink: '' });
+        void load();
+      } else {
+        toast.error('Could not add batch.');
       }
-      toast.success('Course created.');
-      setSlug('');
-      setName('');
-      setNameBn('');
-      void load();
     } finally {
-      setSaving(false);
+      setSavingBatch(false);
     }
   };
 
-  const handleToggleAnnualFee = async (course: Course, nextVal: boolean) => {
-    const res = await fetch(`/api/courses/${course.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ annualFeeEnabled: nextVal }),
-    });
-    if (res.ok) {
-      toast.success(`Annual Platform & Session Fee ${nextVal ? 'enabled' : 'disabled'}.`);
-      void load();
-    }
-  };
-
-  const handleCreateBatch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!batchCourseId || !batchName.trim()) return;
-    const res = await fetch('/api/batches', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        courseId: batchCourseId,
-        name: batchName.trim(),
-        timingDisplay: batchTiming.trim(),
-        whatsappGroupLink: batchWhatsapp.trim(),
-        isVisible: true,
-      }),
-    });
-    if (res.ok) {
-      toast.success('Batch added.');
-      setBatchName('');
-      setBatchTiming('');
-      setBatchWhatsapp('');
-      void load();
-    } else {
-      toast.error('Failed to add batch.');
-    }
-  };
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <CardSkeleton />
+        <CardSkeleton />
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-extrabold tracking-tight">Courses & Batches</h1>
+    <div className="space-y-5">
+      {courses.map((c) => (
+        <div
+          key={c.id}
+          className="tp-surface-card rounded-3xl p-5 sm:p-6 grid grid-cols-1 gap-6 lg:grid-cols-12"
+        >
+          {/* Left Course Overview */}
+          <div className="lg:col-span-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--tp-course-soft)] text-[var(--tp-course-accent)]">
+                  <BookOpen className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-lg font-extrabold text-[var(--tp-ink)]">{c.name}</h3>
+                    {!c.isActive && <Badge variant="secondary">Hidden</Badge>}
+                    {c.annualFeeEnabled && (
+                      <Badge variant="warning" className="text-[10px]">
+                        Annual Fee ৳{Number(c.annualFeeAmount).toLocaleString()}
+                      </Badge>
+                    )}
+                  </div>
+                  {c.nameBn && <p className="text-xs font-medium text-[var(--tp-ink-muted)]">{c.nameBn}</p>}
+                  {c.description && (
+                    <p className="mt-1 line-clamp-2 text-xs text-[var(--tp-ink-muted)]">
+                      {c.description}
+                    </p>
+                  )}
+                </div>
+              </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Add Course</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleCreateCourse} className="space-y-3">
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <Label>Slug</Label>
-                  <Input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="abritti-kids" required />
-                </div>
-                <div className="space-y-1">
-                  <Label>Allowance Days</Label>
-                  <Input type="number" value={allowanceDays} onChange={(e) => setAllowanceDays(e.target.value)} required />
-                </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <Button variant="ghost" size="icon" onClick={() => openEditCourse(c)} aria-label="Edit course">
+                  <Edit3 className="h-4 w-4 text-[var(--tp-ink-muted)]" />
+                </Button>
+                <Button variant="ghost" size="icon" onClick={() => deleteCourse(c.id)} aria-label="Delete course">
+                  <Trash2 className="h-4 w-4 text-red-500" />
+                </Button>
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <Label>Name (English)</Label>
-                  <Input value={name} onChange={(e) => setName(e.target.value)} required />
-                </div>
-                <div className="space-y-1">
-                  <Label>Name (Bangla)</Label>
-                  <Input value={nameBn} onChange={(e) => setNameBn(e.target.value)} />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <Label>Admission Fee (৳)</Label>
-                  <Input type="number" value={admissionFee} onChange={(e) => setAdmissionFee(e.target.value)} />
-                </div>
-                <div className="space-y-1">
-                  <Label>Tuition Fee (৳)</Label>
-                  <Input type="number" value={tuitionFee} onChange={(e) => setTuitionFee(e.target.value)} />
-                </div>
-              </div>
-              <div className="flex items-center justify-between rounded-xl border border-border p-3">
-                <div className="flex items-center gap-2 text-xs font-medium">
-                  <Switch checked={annualEnabled} onCheckedChange={setAnnualEnabled} />
-                  <span>Annual Platform & Session Fee</span>
-                </div>
-                <Input
-                  type="number"
-                  value={annualAmount}
-                  onChange={(e) => setAnnualAmount(e.target.value)}
-                  className="w-28 h-8"
-                />
-              </div>
-              <Button type="submit" disabled={saving}>
-                {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-1.5 h-4 w-4" />}
-                Create Course
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
+            </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Add Batch to Course</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleCreateBatch} className="space-y-3">
-              <div className="space-y-1">
-                <Label>Course</Label>
-                <select
-                  value={batchCourseId}
-                  onChange={(e) => setBatchCourseId(e.target.value)}
-                  className="flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
-                >
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1">
-                <Label>Batch Name</Label>
-                <Input value={batchName} onChange={(e) => setBatchName(e.target.value)} placeholder="Batch A (Fri-Sat)" required />
-              </div>
-              <div className="space-y-1">
-                <Label>Timing Display</Label>
-                <Input value={batchTiming} onChange={(e) => setBatchTiming(e.target.value)} placeholder="Fri & Sat, 5:00 PM" />
-              </div>
-              <div className="space-y-1">
-                <Label>WhatsApp Group Link (Optional)</Label>
-                <Input value={batchWhatsapp} onChange={(e) => setBatchWhatsapp(e.target.value)} placeholder="https://chat.whatsapp.com/..." />
-              </div>
-              <Button type="submit" variant="secondary">
-                <Plus className="mr-1.5 h-4 w-4" /> Add Batch
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Existing Courses List */}
-      <div className="space-y-3">
-        {courses.map((c) => (
-          <Card key={c.id}>
-            <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <p className="font-bold">{c.name}</p>
-                  <Badge variant="course">{c.allowanceDays}d</Badge>
-                  <Badge variant="outline">৳{Number(c.tuitionFee).toLocaleString()}</Badge>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Slug: {c.slug} • {c.batches.length} batch(es)
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="rounded-2xl bg-[var(--tp-surface-subtle)] p-3">
+                <p className="text-[var(--tp-ink-muted)]">Admission Fee</p>
+                <p className="mt-0.5 text-base font-extrabold tabular-nums text-[var(--tp-ink)]">
+                  ৳{Number(c.admissionFee).toLocaleString()}
                 </p>
               </div>
-              <label className="flex items-center gap-2 text-xs font-medium">
-                <Switch
-                  checked={c.annualFeeEnabled}
-                  onCheckedChange={(v) => handleToggleAnnualFee(c, v)}
+              <div className="rounded-2xl bg-[var(--tp-surface-subtle)] p-3">
+                <p className="text-[var(--tp-ink-muted)]">Tuition ({c.allowanceDays}d)</p>
+                <p className="mt-0.5 text-base font-extrabold tabular-nums text-[var(--tp-ink)]">
+                  ৳{Number(c.tuitionFee).toLocaleString()}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-[var(--tp-surface-subtle)] p-3 flex items-center justify-between">
+                <span className="text-[var(--tp-ink-muted)]">Batches</span>
+                <span className="text-base font-extrabold tabular-nums text-[var(--tp-ink)]">
+                  {c.batches.length}
+                </span>
+              </div>
+              <div className="rounded-2xl bg-[var(--tp-surface-subtle)] p-3 flex items-center justify-between">
+                <span className="text-[var(--tp-ink-muted)]">Slug</span>
+                <span className="font-mono font-semibold text-[var(--tp-ink)] truncate max-w-[110px]">
+                  {c.slug}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Batches Column */}
+          <div className="lg:col-span-6 space-y-3 border-t border-slate-200/70 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0 dark:border-slate-800/80">
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-extrabold text-[var(--tp-ink)]">Batches</h4>
+              <Button
+                variant="outline"
+                size="sm"
+                className="rounded-full border-[var(--tp-cta)]/40 text-[var(--tp-cta)] hover:bg-[var(--tp-cta-soft)]"
+                onClick={() => {
+                  setBatchModalCourseId(c.id);
+                  setBForm({ name: '', timingDisplay: '', whatsappGroupLink: '' });
+                }}
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" /> Add Batch
+              </Button>
+            </div>
+
+            {c.batches.length === 0 ? (
+              <p className="rounded-2xl bg-[var(--tp-surface-subtle)] p-4 text-center text-xs text-[var(--tp-ink-muted)]">
+                No batches yet.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {c.batches.map((b) => (
+                  <Link
+                    key={b.id}
+                    href={`/admin/courses/${c.id}/batches/${b.id}`}
+                    className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--tp-surface-subtle)] px-4 py-3 transition-colors hover:bg-[var(--tp-course-soft)]"
+                  >
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1.5 text-sm font-bold text-[var(--tp-ink)]">
+                        {b.isVisible ? (
+                          <Unlock className="h-3.5 w-3.5 text-emerald-500" />
+                        ) : (
+                          <Lock className="h-3.5 w-3.5 text-amber-500" />
+                        )}
+                        <span className="truncate">{b.name}</span>
+                      </p>
+                      <p className="text-xs text-[var(--tp-ink-muted)]">
+                        {b.timingDisplay || 'No timing set'}
+                      </p>
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[var(--tp-course-accent)]">
+                      <Users className="h-3.5 w-3.5" /> Manage →
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
+
+      {/* Dashed Add New Course Card (restored from old app) */}
+      <button
+        type="button"
+        onClick={openNewCourse}
+        className="flex w-full flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-sky-400/50 bg-[var(--tp-surface)]/50 p-10 text-center transition-colors hover:border-sky-500 hover:bg-[var(--tp-course-soft)]"
+      >
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--tp-course-soft)] text-[var(--tp-course-accent)]">
+          <Plus className="h-6 w-6" />
+        </div>
+        <p className="font-extrabold text-[var(--tp-ink)]">Add New Course</p>
+        <p className="text-xs text-[var(--tp-ink-muted)]">
+          Create a new course with batches, allowance days, and annual fee settings
+        </p>
+      </button>
+
+      {/* Course Create / Edit Modal */}
+      <Dialog open={courseModalOpen} onOpenChange={setCourseModalOpen}>
+        <DialogContent className="sm:max-w-lg rounded-3xl">
+          <DialogHeader>
+            <DialogTitle>{editingCourse ? 'Edit Course' : 'Add New Course'}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={saveCourse} className="space-y-3.5">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label>Slug *</Label>
+                <Input
+                  value={cForm.slug}
+                  onChange={(e) => setCForm({ ...cForm, slug: e.target.value })}
+                  placeholder="abritti-kids"
+                  required
                 />
-                Annual Fee (৳{Number(c.annualFeeAmount).toLocaleString()})
+              </div>
+              <div className="space-y-1">
+                <Label>Allowance Days *</Label>
+                <Input
+                  type="number"
+                  value={cForm.allowanceDays}
+                  onChange={(e) => setCForm({ ...cForm, allowanceDays: e.target.value })}
+                  required
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label>Course Name (EN) *</Label>
+                <Input
+                  value={cForm.name}
+                  onChange={(e) => setCForm({ ...cForm, name: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>Course Name (BN)</Label>
+                <Input
+                  value={cForm.nameBn}
+                  onChange={(e) => setCForm({ ...cForm, nameBn: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label>Description</Label>
+              <Textarea
+                value={cForm.description}
+                onChange={(e) => setCForm({ ...cForm, description: e.target.value })}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label>Admission Fee (৳)</Label>
+                <Input
+                  type="number"
+                  value={cForm.admissionFee}
+                  onChange={(e) => setCForm({ ...cForm, admissionFee: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>Tuition Fee (৳)</Label>
+                <Input
+                  type="number"
+                  value={cForm.tuitionFee}
+                  onChange={(e) => setCForm({ ...cForm, tuitionFee: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="flex items-center justify-between rounded-2xl bg-[var(--tp-surface-subtle)] p-3">
+              <label className="flex items-center gap-2 text-xs font-semibold">
+                <Switch
+                  checked={cForm.annualFeeEnabled}
+                  onCheckedChange={(v) => setCForm({ ...cForm, annualFeeEnabled: v })}
+                />
+                Annual Platform & Session Fee
               </label>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+              <Input
+                type="number"
+                value={cForm.annualFeeAmount}
+                onChange={(e) => setCForm({ ...cForm, annualFeeAmount: e.target.value })}
+                className="h-8 w-24"
+              />
+            </div>
+            <label className="flex items-center justify-between text-xs font-semibold">
+              <span>Course is active</span>
+              <Switch
+                checked={cForm.isActive}
+                onCheckedChange={(v) => setCForm({ ...cForm, isActive: v })}
+              />
+            </label>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setCourseModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={savingCourse} className="rounded-full font-bold">
+                {savingCourse && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Save Changes
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Batch Modal */}
+      <Dialog
+        open={Boolean(batchModalCourseId)}
+        onOpenChange={(o) => !o && setBatchModalCourseId(null)}
+      >
+        <DialogContent className="rounded-3xl">
+          <DialogHeader>
+            <DialogTitle>Add Batch</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={saveBatch} className="space-y-3">
+            <div className="space-y-1">
+              <Label>Batch Name *</Label>
+              <Input
+                value={bForm.name}
+                onChange={(e) => setBForm({ ...bForm, name: e.target.value })}
+                placeholder="e.g. Tuesday 8 PM"
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <Label>Timing Display</Label>
+              <Input
+                value={bForm.timingDisplay}
+                onChange={(e) => setBForm({ ...bForm, timingDisplay: e.target.value })}
+                placeholder="Tue & Thu, 8:00 PM"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label>WhatsApp Group Link (Optional)</Label>
+              <Input
+                value={bForm.whatsappGroupLink}
+                onChange={(e) => setBForm({ ...bForm, whatsappGroupLink: e.target.value })}
+                placeholder="https://chat.whatsapp.com/..."
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setBatchModalCourseId(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={savingBatch} className="rounded-full font-bold">
+                {savingBatch && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Create Batch
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

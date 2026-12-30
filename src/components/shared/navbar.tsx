@@ -19,8 +19,12 @@ export default function Navbar() {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Hide global top navbar inside dashboard/admin shells that have their own header + sidebar
-  if (pathname?.startsWith('/dashboard') || pathname?.startsWith('/admin')) {
+  // Hide global top navbar inside dashboard/teacher/admin shells that have their own header + sidebar
+  if (
+    pathname?.startsWith('/dashboard') ||
+    pathname?.startsWith('/teacher') ||
+    pathname?.startsWith('/admin')
+  ) {
     return null;
   }
 

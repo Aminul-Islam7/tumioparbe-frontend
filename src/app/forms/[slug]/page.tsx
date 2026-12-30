@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Textarea } from '@/components/ui/input';
+import { CustomSelect } from '@/components/ui/custom-select';
 import { CardSkeleton } from '@/components/ui/skeleton';
 
 interface FormField {
@@ -196,21 +197,18 @@ export default function DynamicFormPage() {
                       required={f.isRequired}
                     />
                   ) : f.fieldType === 'select' && f.options ? (
-                    <select
+                    <CustomSelect
                       value={answers[f.fieldKey] || ''}
-                      onChange={(e) =>
-                        setAnswers((prev) => ({ ...prev, [f.fieldKey]: e.target.value }))
+                      onChange={(val) =>
+                        setAnswers((prev) => ({ ...prev, [f.fieldKey]: val }))
                       }
+                      placeholder="Select..."
                       required={f.isRequired}
-                      className="flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
-                    >
-                      <option value="">Select...</option>
-                      {f.options.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
+                      options={f.options.map((opt) => ({
+                        value: opt.value,
+                        label: opt.label,
+                      }))}
+                    />
                   ) : (
                     <Input
                       type={

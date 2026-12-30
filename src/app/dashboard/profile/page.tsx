@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { KeyRound, Laptop, Loader2, LogOut, Save } from 'lucide-react';
@@ -18,6 +19,7 @@ import { Input, Label } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { CardSkeleton } from '@/components/ui/skeleton';
+import { DistrictSelect } from '@/components/shared/district-select';
 
 export default function ProfilePage() {
   const { t } = useI18n();
@@ -26,20 +28,20 @@ export default function ProfilePage() {
 
   const profileForm = useForm<UpdateProfileInput>({
     resolver: zodResolver(updateProfileSchema),
-    defaultValues: { name: '', contactEmail: '', address: '', facebookProfile: '' },
+    defaultValues: { name: '', district: '', contactEmail: '', facebookProfile: '' },
   });
 
   const passwordForm = useForm<ChangePasswordInput>({
     resolver: zodResolver(changePasswordSchema),
-    defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
+    defaultValues: { currentPassword: '', newPassword: '' },
   });
 
   useEffect(() => {
     if (user) {
       profileForm.reset({
         name: user.name,
+        district: user.district || '',
         contactEmail: user.contactEmail || '',
-        address: user.address || '',
         facebookProfile: user.facebookProfile || '',
         preferredLang: user.preferredLang,
       });
@@ -121,12 +123,22 @@ export default function ProfilePage() {
                 <Input type="email" {...profileForm.register('contactEmail')} />
               </div>
               <div className="space-y-1">
-                <Label>Address</Label>
-                <Input {...profileForm.register('address')} />
+                <Label>{t.auth.districtLabel} <span className="text-red-500">*</span></Label>
+                <DistrictSelect
+                  value={profileForm.watch('district') || ''}
+                  onChange={(val) => profileForm.setValue('district', val, { shouldValidate: true })}
+                  triggerClassName="h-10 rounded-xl"
+                />
+                {profileForm.formState.errors.district && (
+                  <p className="text-xs text-red-600">{profileForm.formState.errors.district.message}</p>
+                )}
               </div>
               <div className="space-y-1">
-                <Label>Facebook Profile (Optional)</Label>
-                <Input {...profileForm.register('facebookProfile')} />
+                <Label>{t.auth.facebookOptionalLabel}</Label>
+                <Input placeholder={t.auth.facebookPlaceholder} {...profileForm.register('facebookProfile')} />
+                {profileForm.formState.errors.facebookProfile && (
+                  <p className="text-xs text-red-600">{profileForm.formState.errors.facebookProfile.message}</p>
+                )}
               </div>
               <Button type="submit" disabled={profileForm.formState.isSubmitting}>
                 {profileForm.formState.isSubmitting ? (
@@ -148,16 +160,20 @@ export default function ProfilePage() {
           <CardContent>
             <form onSubmit={passwordForm.handleSubmit(onChangePassword)} className="space-y-3.5">
               <div className="space-y-1">
-                <Label>Current Password</Label>
+                <div className="flex items-center justify-between">
+                  <Label>Current Password</Label>
+                  <Link href="/forgot-password" className="text-xs font-semibold text-[var(--tp-cta)] hover:underline">
+                    {t.auth.forgotPassword}
+                  </Link>
+                </div>
                 <Input type="password" {...passwordForm.register('currentPassword')} />
               </div>
               <div className="space-y-1">
                 <Label>{t.auth.newPasswordLabel}</Label>
                 <Input type="password" {...passwordForm.register('newPassword')} />
-              </div>
-              <div className="space-y-1">
-                <Label>{t.auth.confirmPasswordLabel}</Label>
-                <Input type="password" {...passwordForm.register('confirmPassword')} />
+                {passwordForm.formState.errors.newPassword && (
+                  <p className="text-xs text-red-600">{passwordForm.formState.errors.newPassword.message}</p>
+                )}
               </div>
               <Button type="submit" variant="secondary" disabled={passwordForm.formState.isSubmitting}>
                 {passwordForm.formState.isSubmitting ? (

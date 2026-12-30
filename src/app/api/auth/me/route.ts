@@ -39,7 +39,7 @@ export async function PATCH(req: Request) {
       .set({
         name: data.name,
         contactEmail: data.contactEmail || null,
-        address: data.address || null,
+        district: data.district,
         facebookProfile: data.facebookProfile || null,
         ...(data.preferredLang ? { preferredLang: data.preferredLang } : {}),
         updatedAt: new Date(),
@@ -50,7 +50,7 @@ export async function PATCH(req: Request) {
         name: users.name,
         phone: users.phone,
         contactEmail: users.contactEmail,
-        address: users.address,
+        district: users.district,
         facebookProfile: users.facebookProfile,
         role: users.role,
         accountType: users.accountType,

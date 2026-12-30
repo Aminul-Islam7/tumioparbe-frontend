@@ -8,7 +8,7 @@ export interface AuthUser {
   phone: string;
   phoneVerified: boolean;
   contactEmail: string | null;
-  address: string | null;
+  district: string | null;
   facebookProfile: string | null;
   role: 'user' | 'teacher' | 'admin';
   accountType: 'parent' | 'self';

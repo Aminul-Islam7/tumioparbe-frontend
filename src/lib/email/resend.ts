@@ -7,6 +7,16 @@ const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || 'Tumio Parbe <noreply@tumiop
 const SUPPORT_WHATSAPP = '+880 1841-257770';
 
 export type EmailTypeKey =
+  | 'account_created'
+  | 'password_changed'
+  | 'phone_changed'
+  | 'session_revoked'
+  | 'enrollment_confirmed'
+  | 'subscription_renewed'
+  | 'emergency_access_activated'
+  | 'admin_extension_granted'
+  | 'event_ticket_confirmed'
+  | 'custom_payment_receipt'
   | 'welcome'
   | 'enrollment_confirmation'
   | 'payment_receipt'

@@ -1,17 +1,35 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Loader2, Plus, Trash2, User } from 'lucide-react';
+import {
+  BookOpen,
+  Calendar,
+  Edit3,
+  GraduationCap,
+  Loader2,
+  School,
+  Trash2,
+  User,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { studentSchema, type StudentInput } from '@/lib/validators/academy';
 import { useI18n } from '@/i18n/provider';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input, Label } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input, Label } from '@/components/ui/input';
 import { CardSkeleton } from '@/components/ui/skeleton';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 interface StudentRow {
   id: string;
@@ -20,12 +38,16 @@ interface StudentRow {
   school: string | null;
   currentClass: string | null;
   dateOfBirth: string | null;
+  fatherName: string | null;
+  motherName: string | null;
 }
 
 export default function StudentsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<StudentRow | null>(null);
 
   const {
     register,
@@ -34,7 +56,14 @@ export default function StudentsPage() {
     formState: { errors, isSubmitting },
   } = useForm<StudentInput>({
     resolver: zodResolver(studentSchema),
-    defaultValues: { name: '', school: '', currentClass: '', dateOfBirth: '' },
+    defaultValues: {
+      name: '',
+      dateOfBirth: '',
+      school: '',
+      currentClass: '',
+      fatherName: '',
+      motherName: '',
+    },
   });
 
   const loadStudents = useCallback(async () => {
@@ -51,9 +80,37 @@ export default function StudentsPage() {
     void loadStudents();
   }, [loadStudents]);
 
+  const openAdd = () => {
+    setEditing(null);
+    reset({
+      name: '',
+      dateOfBirth: '',
+      school: '',
+      currentClass: '',
+      fatherName: '',
+      motherName: '',
+    });
+    setModalOpen(true);
+  };
+
+  const openEdit = (s: StudentRow) => {
+    setEditing(s);
+    reset({
+      name: s.name,
+      dateOfBirth: s.dateOfBirth ? s.dateOfBirth.slice(0, 10) : '',
+      school: s.school || '',
+      currentClass: s.currentClass || '',
+      fatherName: s.fatherName || '',
+      motherName: s.motherName || '',
+    });
+    setModalOpen(true);
+  };
+
   const onSubmit = async (values: StudentInput) => {
-    const res = await fetch('/api/students', {
-      method: 'POST',
+    const url = editing ? `/api/students/${editing.id}` : '/api/students';
+    const method = editing ? 'PATCH' : 'POST';
+    const res = await fetch(url, {
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(values),
     });
@@ -62,8 +119,8 @@ export default function StudentsPage() {
       toast.error(data.error || t.common.errorGeneric);
       return;
     }
-    toast.success('Student added.');
-    reset();
+    toast.success(editing ? 'Student updated.' : 'Student added.');
+    setModalOpen(false);
     void loadStudents();
   };
 
@@ -77,89 +134,177 @@ export default function StudentsPage() {
     void loadStudents();
   };
 
+  if (loading) {
+    return (
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <CardSkeleton />
+        <CardSkeleton />
+      </div>
+    );
+  }
+
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-8 space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight">{t.dashboard.myStudents}</h1>
-      </div>
+    <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+      {students.map((s) => (
+        <div
+          key={s.id}
+          className="flex flex-col gap-4 rounded-3xl bg-[var(--tp-student-soft)] p-5 shadow-[var(--tp-shadow-card)] ring-1 ring-purple-500/25"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--tp-surface)] text-[var(--tp-student-accent)] shadow-sm">
+                <User className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="truncate text-base font-extrabold text-[var(--tp-ink)]">{s.name}</h3>
+                <p className="text-xs font-medium text-[var(--tp-ink-muted)]">
+                  {s.isSelf ? 'Self-Learner' : 'Student'}
+                </p>
+              </div>
+            </div>
+            {s.isSelf ? (
+              <Badge variant="secondary">Self</Badge>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleDelete(s.id)}
+                className="rounded-lg p-1.5 text-[var(--tp-ink-muted)] hover:bg-red-500/10 hover:text-red-600"
+                aria-label="Delete student"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            )}
+          </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-1">
-          <CardHeader>
-            <CardTitle className="text-lg">{t.dashboard.addStudent}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
-              <div className="space-y-1">
-                <Label htmlFor="name">{t.auth.studentNameLabel}</Label>
-                <Input id="name" {...register('name')} placeholder="e.g. Aryan Rahman" />
-                {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+          <div className="space-y-2 text-xs">
+            {s.dateOfBirth && (
+              <div className="flex items-center gap-2 rounded-xl bg-[var(--tp-surface)]/75 px-3 py-2 text-[var(--tp-ink)]">
+                <Calendar className="h-3.5 w-3.5 text-[var(--tp-student-accent)]" />
+                <span>Born: {new Date(s.dateOfBirth).toLocaleDateString()}</span>
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="currentClass">{t.auth.studentGradeLabel}</Label>
-                <Input id="currentClass" {...register('currentClass')} placeholder="e.g. Class 4" />
+            )}
+            {s.school && (
+              <div className="flex items-center gap-2 rounded-xl bg-[var(--tp-surface)]/75 px-3 py-2 text-[var(--tp-ink)]">
+                <School className="h-3.5 w-3.5 text-[var(--tp-student-accent)]" />
+                <span className="truncate">{s.school}</span>
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="school">School</Label>
-                <Input id="school" {...register('school')} placeholder="Optional" />
+            )}
+            {s.currentClass && (
+              <div className="flex items-center gap-2 rounded-xl bg-[var(--tp-surface)]/75 px-3 py-2 text-[var(--tp-ink)]">
+                <GraduationCap className="h-3.5 w-3.5 text-[var(--tp-student-accent)]" />
+                <span>Class: {s.currentClass}</span>
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="dateOfBirth">Date of Birth</Label>
-                <Input id="dateOfBirth" type="date" {...register('dateOfBirth')} />
-              </div>
-              <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Plus className="mr-2 h-4 w-4" />
+            )}
+            {(s.fatherName || s.motherName) && (
+              <div className="space-y-0.5 rounded-xl bg-[var(--tp-surface)]/75 px-3 py-2 text-[var(--tp-ink)]">
+                {s.fatherName && (
+                  <p className="flex items-center gap-2">
+                    <Users className="h-3.5 w-3.5 text-[var(--tp-student-accent)]" />
+                    <span>Father: {s.fatherName}</span>
+                  </p>
                 )}
-                {t.dashboard.addStudent}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
+                {s.motherName && <p className="pl-5">Mother: {s.motherName}</p>}
+              </div>
+            )}
+          </div>
 
-        <div className="space-y-3 lg:col-span-2">
-          {loading ? (
-            <CardSkeleton />
-          ) : students.length === 0 ? (
-            <Card className="p-8 text-center text-sm text-muted-foreground">
-              No students added yet.
-            </Card>
-          ) : (
-            students.map((s) => (
-              <Card key={s.id}>
-                <CardContent className="flex items-center justify-between gap-4 p-4">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 text-primary">
-                      <User className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <p className="font-bold">{s.name}</p>
-                        {s.isSelf && <Badge variant="secondary">Self</Badge>}
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {[s.currentClass, s.school].filter(Boolean).join(' • ') || 'Student Profile'}
-                      </p>
-                    </div>
-                  </div>
-                  {!s.isSelf && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleDelete(s.id)}
-                      aria-label="Delete student"
-                    >
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
-                  )}
-                </CardContent>
-              </Card>
-            ))
-          )}
+          <div className="mt-auto space-y-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => openEdit(s)}
+              className="w-full rounded-full border-purple-500/40 bg-[var(--tp-surface)]/70 font-bold text-purple-700 hover:bg-[var(--tp-surface)] dark:text-purple-300"
+            >
+              <Edit3 className="mr-1.5 h-3.5 w-3.5" />
+              {locale === 'bn' ? 'তথ্য এডিট করুন' : 'Edit Information'}
+            </Button>
+            <Link href={`/dashboard/courses`} className="block">
+              <Button className="w-full rounded-full bg-purple-600 font-bold text-white hover:bg-purple-700 shadow-none">
+                <BookOpen className="mr-1.5 h-3.5 w-3.5" />
+                {locale === 'bn' ? 'কোর্সে ভর্তি করুন' : 'Enroll to a Course'}
+              </Button>
+            </Link>
+          </div>
         </div>
-      </div>
+      ))}
+
+      {/* Dashed Add New Student Card (restored from original Tumio Parbe app) */}
+      <button
+        type="button"
+        onClick={openAdd}
+        className="flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-purple-400/50 bg-[var(--tp-surface)]/60 p-8 text-center transition-colors hover:border-purple-500 hover:bg-[var(--tp-student-soft)]"
+      >
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--tp-student-soft)] text-[var(--tp-student-accent)]">
+          <UserPlus className="h-6 w-6" />
+        </div>
+        <div>
+          <p className="font-extrabold text-[var(--tp-ink)]">
+            {locale === 'bn' ? 'নতুন শিক্ষার্থী যুক্ত করুন' : 'Add New Student'}
+          </p>
+          <p className="mt-0.5 text-xs text-[var(--tp-ink-muted)]">
+            {locale === 'bn' ? 'সন্তানের তথ্য যোগ করতে ক্লিক করুন' : 'Click here to add a new child'}
+          </p>
+        </div>
+      </button>
+
+      {/* Add / Edit Modal */}
+      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+        <DialogContent className="sm:max-w-lg rounded-3xl">
+          <DialogHeader>
+            <DialogTitle>
+              {editing
+                ? locale === 'bn'
+                  ? 'শিক্ষার্থীর তথ্য এডিট'
+                  : 'Edit Student'
+                : locale === 'bn'
+                  ? 'নতুন শিক্ষার্থী যুক্ত করুন'
+                  : 'Add New Student'}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label>{t.auth.studentNameLabel} *</Label>
+                <Input {...register('name')} placeholder="e.g. Aryan Rahman" />
+                {errors.name && <p className="text-xs text-red-600">{errors.name.message}</p>}
+              </div>
+              <div className="space-y-1">
+                <Label>Date of Birth</Label>
+                <Input type="date" {...register('dateOfBirth')} />
+              </div>
+              <div className="space-y-1">
+                <Label>Father&apos;s Name</Label>
+                <Input {...register('fatherName')} placeholder="Optional" />
+              </div>
+              <div className="space-y-1">
+                <Label>Mother&apos;s Name</Label>
+                <Input {...register('motherName')} placeholder="Optional" />
+              </div>
+              <div className="space-y-1">
+                <Label>School (Optional)</Label>
+                <Input {...register('school')} placeholder="School name" />
+              </div>
+              <div className="space-y-1">
+                <Label>{t.auth.studentGradeLabel} (Optional)</Label>
+                <Input {...register('currentClass')} placeholder="e.g. Class 4" />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
+                {t.common.cancel}
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSubmitting}
+                className="bg-purple-600 text-white hover:bg-purple-700"
+              >
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {editing ? 'Update Student' : 'Add Student'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

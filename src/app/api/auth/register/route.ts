@@ -78,7 +78,7 @@ export async function POST(req: Request) {
       phone: data.phone,
       phoneVerified: true,
       contactEmail: data.contactEmail || null,
-      address: data.address || null,
+      district: data.district,
       facebookProfile: data.facebookProfile || null,
       role: 'user',
       accountType: data.accountType,
@@ -119,7 +119,7 @@ export async function POST(req: Request) {
 
     void sendSms({
       to: data.phone,
-      templateKey: 'welcome_credentials',
+      templateKey: 'account_created',
       variables: {
         name: data.name,
         phone: data.phone,
@@ -132,7 +132,7 @@ export async function POST(req: Request) {
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://tumioparbe.com';
       void sendTransactionalEmail({
         to: data.contactEmail,
-        emailType: 'welcome',
+        emailType: 'account_created',
         heading: `Welcome to Tumio Parbe, ${data.name}!`,
         bodyHtml: `<p>Your account has been created with phone number <strong>${data.phone}</strong>.</p><p>You can now explore courses, enroll in live batches, and access your classroom anytime.</p>`,
         ctaLabel: 'Open Dashboard',

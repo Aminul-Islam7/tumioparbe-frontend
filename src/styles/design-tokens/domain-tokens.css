@@ -6,19 +6,19 @@
 
 :root {
   /* Core Neutral Surfaces */
-  --tp-canvas: #F8F9FC;
+  --tp-canvas: #F5F7FB;
   --tp-surface: #FFFFFF;
-  --tp-surface-subtle: #F1F5FB;
+  --tp-surface-subtle: #EFF3FA;
   --tp-ink: #0F172A;
   --tp-ink-muted: #52607A;
 
-  /* Brand & Action Accents (Non-red primary CTA, inspired by 10MS & original Tumio Parbe) */
+  /* Brand & Action Accents (Non-red primary CTA) */
   --tp-cta: #E6327C;
   --tp-cta-hover: #CF236B;
   --tp-cta-soft: rgba(230, 50, 124, 0.1);
-  --tp-cta-glow: 0 10px 26px -6px rgba(230, 50, 124, 0.42);
+  --tp-cta-glow: 0 10px 26px -6px rgba(230, 50, 124, 0.38);
 
-  /* Domain Semantic Tokens */
+  /* Domain Semantic Tokens (both --tp-* and --domain-* used by components) */
   --tp-course-accent: #0EA5E9;
   --tp-course-soft: #E0F2FE;
   --tp-live-accent: #10B981;
@@ -29,18 +29,51 @@
   --tp-resource-soft: #EDE9FE;
   --tp-membership-accent: #F97316;
   --tp-membership-soft: #FFEDD5;
+  --tp-payment-accent: #EA580C;
+  --tp-payment-soft: #FFF1E6;
+  --tp-student-accent: #7C3AED;
+  --tp-student-soft: #F3EFFE;
+  --tp-profile-accent: #E6327C;
+  --tp-profile-soft: #FDEAF2;
+  --tp-coupon-accent: #D97706;
+  --tp-coupon-soft: #FEF3C7;
+  --tp-sms-accent: #E11D48;
+  --tp-sms-soft: #FFE4E6;
+
+  /* Aliases matching existing classroom/course/teacher components */
+  --domain-course: var(--tp-course-accent);
+  --domain-course-soft: var(--tp-course-soft);
+  --domain-course-border: rgba(14, 165, 233, 0.28);
+  --domain-live: var(--tp-live-accent);
+  --domain-live-soft: var(--tp-live-soft);
+  --domain-live-border: rgba(16, 185, 129, 0.45);
+  --domain-starting: var(--tp-starting-accent);
+  --domain-starting-soft: var(--tp-starting-soft);
+  --domain-resource: var(--tp-resource-accent);
+  --domain-resource-soft: var(--tp-resource-soft);
+  --domain-membership: var(--tp-membership-accent);
+  --domain-membership-soft: var(--tp-membership-soft);
+  --domain-payment: var(--tp-payment-accent);
+  --domain-payment-soft: var(--tp-payment-soft);
+  --domain-student: var(--tp-student-accent);
+  --domain-student-soft: var(--tp-student-soft);
+  --domain-profile: var(--tp-profile-accent);
+  --domain-profile-soft: var(--tp-profile-soft);
 
   /* Borderless Layered Shadows */
-  --tp-shadow-card: 0 2px 10px -2px rgba(15, 23, 42, 0.04), 0 14px 36px -10px rgba(15, 23, 42, 0.07);
-  --tp-shadow-card-hover: 0 6px 18px -4px rgba(15, 23, 42, 0.06), 0 22px 44px -12px rgba(15, 23, 42, 0.11);
+  --tp-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.04), 0 12px 32px -12px rgba(15, 23, 42, 0.08);
+  --tp-shadow-card-hover: 0 6px 18px -4px rgba(15, 23, 42, 0.06), 0 22px 44px -12px rgba(15, 23, 42, 0.12);
   --tp-shadow-auth: 0 20px 60px -15px rgba(230, 50, 124, 0.12), 0 8px 24px -8px rgba(14, 165, 233, 0.08);
-  --tp-ring-subtle: 0 0 0 1px rgba(15, 23, 42, 0.04);
+  --tp-ring-subtle: 0 0 0 1px rgba(15, 23, 42, 0.045);
 
-  /* Auth & Hero Ambient Washes */
+  /* Ambient Washes */
   --tp-auth-bg: radial-gradient(circle at 12% 18%, rgba(244, 114, 182, 0.18), transparent 45%),
                 radial-gradient(circle at 88% 82%, rgba(56, 189, 248, 0.18), transparent 45%),
                 radial-gradient(circle at 50% 50%, rgba(254, 243, 199, 0.22), transparent 60%),
                 #F8F9FC;
+  --tp-admin-banner: linear-gradient(115deg, rgba(230, 50, 124, 0.09) 0%, rgba(14, 165, 233, 0.09) 52%, rgba(139, 92, 246, 0.09) 100%);
+  --tp-teacher-banner: linear-gradient(115deg, rgba(14, 165, 233, 0.12) 0%, rgba(16, 185, 129, 0.09) 55%, rgba(139, 92, 246, 0.06) 100%);
+  --tp-parent-banner: linear-gradient(115deg, rgba(230, 50, 124, 0.11) 0%, rgba(249, 115, 22, 0.08) 50%, rgba(14, 165, 233, 0.1) 100%);
 }
 
 .dark {
@@ -65,6 +98,19 @@
   --tp-resource-soft: rgba(167, 139, 250, 0.15);
   --tp-membership-accent: #FB923C;
   --tp-membership-soft: rgba(251, 146, 60, 0.15);
+  --tp-payment-accent: #FB923C;
+  --tp-payment-soft: rgba(251, 146, 60, 0.13);
+  --tp-student-accent: #C084FC;
+  --tp-student-soft: rgba(192, 132, 252, 0.13);
+  --tp-profile-accent: #F472B6;
+  --tp-profile-soft: rgba(244, 114, 182, 0.14);
+  --tp-coupon-accent: #FBBF24;
+  --tp-coupon-soft: rgba(251, 191, 36, 0.14);
+  --tp-sms-accent: #FB7185;
+  --tp-sms-soft: rgba(251, 113, 133, 0.14);
+
+  --domain-course-border: rgba(56, 189, 248, 0.32);
+  --domain-live-border: rgba(52, 211, 153, 0.45);
 
   --tp-shadow-card: 0 4px 16px -4px rgba(0, 0, 0, 0.35), 0 16px 36px -12px rgba(0, 0, 0, 0.45);
   --tp-shadow-card-hover: 0 8px 24px -4px rgba(0, 0, 0, 0.45), 0 24px 48px -12px rgba(0, 0, 0, 0.55);
@@ -74,24 +120,42 @@
   --tp-auth-bg: radial-gradient(circle at 15% 20%, rgba(230, 50, 124, 0.14), transparent 45%),
                 radial-gradient(circle at 85% 80%, rgba(14, 165, 233, 0.14), transparent 45%),
                 #0B0F1A;
+  --tp-admin-banner: linear-gradient(115deg, rgba(240, 70, 140, 0.14) 0%, rgba(56, 189, 248, 0.11) 52%, rgba(167, 139, 250, 0.13) 100%);
+  --tp-teacher-banner: linear-gradient(115deg, rgba(56, 189, 248, 0.16) 0%, rgba(52, 211, 153, 0.11) 55%, rgba(167, 139, 250, 0.08) 100%);
+  --tp-parent-banner: linear-gradient(115deg, rgba(240, 70, 140, 0.15) 0%, rgba(251, 146, 60, 0.12) 50%, rgba(56, 189, 248, 0.12) 100%);
+}
+
+/* Soft tinted bento cards (borderless depth + subtle ring) */
+.tp-surface-card {
+  background: var(--tp-surface);
+  box-shadow: var(--tp-shadow-card), var(--tp-ring-subtle);
+}
+
+.tp-surface-card-hover {
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.tp-surface-card-hover:hover {
+  box-shadow: var(--tp-shadow-card-hover), var(--tp-ring-subtle);
 }
 
 /* Live classroom glow ring */
 @keyframes tp-live-pulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35), var(--tp-shadow-card);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.36), var(--tp-shadow-card);
   }
   50% {
     box-shadow: 0 0 0 8px rgba(16, 185, 129, 0), var(--tp-shadow-card-hover);
   }
 }
 
-.tp-classroom-live {
+.tp-classroom-live,
+.classroom-card-live {
   animation: tp-live-pulse 2.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tp-classroom-live {
+  .tp-classroom-live,
+  .classroom-card-live {
     animation: none;
   }
 }

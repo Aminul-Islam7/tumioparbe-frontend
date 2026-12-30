@@ -31,7 +31,7 @@ export const users = pgTable(
         phone: varchar('phone', { length: 15 }).notNull().unique(),
         phoneVerified: boolean('phone_verified').notNull().default(false),
         contactEmail: text('contact_email'), // Optional parent/student email for Resend notifications (unverified)
-        address: text('address'),
+        district: text('district'),
         facebookProfile: text('facebook_profile'), // Optional
         role: userRoleEnum('role').notNull().default('user'),
         accountType: accountTypeEnum('account_type').notNull().default('parent'),

@@ -1,23 +1,26 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
+  Bell,
   BookOpen,
   Clock,
   CreditCard,
+  ExternalLink,
+  FolderOpen,
   Lock,
+  MapPin,
+  Phone,
   Sparkles,
+  User,
   Users,
   Video,
-  Receipt,
-  Award,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/use-auth';
 import { useI18n } from '@/i18n/provider';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CardSkeleton } from '@/components/ui/skeleton';
@@ -25,7 +28,7 @@ import { LiveClassBadge } from '@/components/classroom/live-class-badge';
 import { EmergencyAccessModal } from '@/components/dashboard/emergency-access-modal';
 import { cn } from '@/lib/utils';
 
-interface EnrollmentCardData {
+interface EnrollmentPreview {
   id: string;
   student: { id: string; name: string; isSelf: boolean };
   course: { id: string; slug: string; name: string; nameBn: string | null };
@@ -38,6 +41,27 @@ interface EnrollmentCardData {
     remainingHours: number;
     canUseEmergency: boolean;
   };
+  latestAnnouncements: Array<{
+    id: string;
+    title: string;
+    body: string;
+    isPinned: boolean;
+    createdAt: string;
+  }>;
+  latestResources: Array<{
+    id: string;
+    title: string;
+    effectiveAt: string;
+  }>;
+}
+
+interface OverviewResponse {
+  summary: {
+    childrenCount: number;
+    activeCount: number;
+    expiredCount: number;
+  };
+  enrollments: EnrollmentPreview[];
 }
 
 interface LiveSession {
@@ -50,27 +74,29 @@ interface LiveSession {
 export default function DashboardPage() {
   const { t, locale } = useI18n();
   const { user } = useAuth();
-  const [enrollments, setEnrollments] = useState<EnrollmentCardData[]>([]);
+  const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [liveByBatch, setLiveByBatch] = useState<Record<string, LiveSession | null>>({});
   const [loading, setLoading] = useState(true);
   const [joiningId, setJoiningId] = useState<string | null>(null);
   const [emergencyEnrollmentId, setEmergencyEnrollmentId] = useState<string | null>(null);
 
-  const loadEnrollments = useCallback(async () => {
+  const loadOverview = useCallback(async () => {
     try {
-      const res = await fetch('/api/enrollments');
-      const data = await res.json();
-      setEnrollments(data.enrollments ?? []);
+      const res = await fetch('/api/dashboard/overview');
+      if (res.ok) {
+        setOverview(await res.json());
+      }
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadEnrollments();
-  }, [loadEnrollments]);
+    void loadOverview();
+  }, [loadOverview]);
 
-  // Poll live status every 20s for real-time glowing classroom cards without page reload
+  const enrollments = useMemo(() => overview?.enrollments ?? [], [overview]);
+
   useEffect(() => {
     const activeBatchIds = Array.from(
       new Set(enrollments.filter((e) => e.accessState.hasAccess).map((e) => e.batch.id))
@@ -78,6 +104,7 @@ export default function DashboardPage() {
     if (activeBatchIds.length === 0) return;
 
     const poll = async () => {
+      if (document.visibilityState === 'hidden') return;
       try {
         const res = await fetch(
           `/api/classroom/live-status?batchIds=${encodeURIComponent(activeBatchIds.join(','))}`
@@ -87,12 +114,12 @@ export default function DashboardPage() {
           setLiveByBatch(data.sessions ?? {});
         }
       } catch {
-        // silent retry on next interval
+        // silent retry on next poll
       }
     };
 
     void poll();
-    const id = setInterval(poll, 20_000);
+    const id = setInterval(poll, 25_000);
     return () => clearInterval(id);
   }, [enrollments]);
 
@@ -117,177 +144,440 @@ export default function DashboardPage() {
     }
   };
 
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
+      </div>
+    );
+  }
+
+  const summary = overview?.summary ?? { childrenCount: 0, activeCount: 0, expiredCount: 0 };
+  const isSelf = user?.accountType === 'self';
+
   return (
-    <div className="container mx-auto max-w-7xl px-4 py-8 space-y-8">
-      {/* Header + Quick Nav Pills */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">
-            {t.dashboard.welcome}
-            {user ? `, ${user.name}` : ''}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t.dashboard.yourClassrooms}</p>
+    <div className="space-y-7">
+      {/* Welcome Banner */}
+      <section
+        className="rounded-3xl p-6 sm:p-7"
+        style={{
+          background: 'var(--tp-parent-banner)',
+          boxShadow: 'var(--tp-shadow-card), var(--tp-ring-subtle)',
+        }}
+      >
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--tp-cta)] text-white shadow-[var(--tp-cta-glow)]">
+            <Sparkles className="h-6 w-6" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-xl font-extrabold tracking-tight text-[var(--tp-ink)] sm:text-2xl">
+              {t.dashboard.welcome}
+              {user ? `, ${user.name}!` : '!'}
+            </h2>
+            <p className="text-sm text-[var(--tp-ink-muted)]">
+              {locale === 'bn'
+                ? 'আজকের লাইভ ক্লাস, নতুন রিসোর্স ও সাবস্ক্রিপশন আপডেট এক নজরে দেখুন'
+                : "Here's what's happening across your classrooms today"}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Color-Coded Bento Summary Cards (inspired by original Tumio Parbe app) */}
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        {/* Card 1: Payments / Access Status (Tangerine) */}
+        <div className="rounded-3xl bg-[var(--tp-payment-soft)] p-5 shadow-[var(--tp-shadow-card)] ring-1 ring-orange-500/20 flex flex-col gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-500/15 text-[var(--tp-payment-accent)]">
+              <CreditCard className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-3xl font-extrabold tabular-nums text-[var(--tp-ink)]">
+                {summary.expiredCount}
+              </p>
+              <p className="text-sm font-semibold text-[var(--tp-ink-muted)]">
+                {locale === 'bn' ? 'রিনিউ দরকার' : 'Renewals Due'}
+              </p>
+            </div>
+          </div>
+          <div className="rounded-2xl bg-[var(--tp-surface)]/80 px-4 py-3 text-sm text-[var(--tp-ink-muted)]">
+            {summary.expiredCount > 0
+              ? locale === 'bn'
+                ? `${summary.expiredCount}টি ক্লাসরুমের অ্যাক্সেস শেষ হয়েছে — পেমেন্ট করে আবার চালু করুন।`
+                : `${summary.expiredCount} classroom(s) need renewal to unlock live classes & resources.`
+              : locale === 'bn'
+                ? 'সবগুলো সাবস্ক্রিপশন অ্যাক্টিভ আছে! নিশ্চিন্তে ক্লাস করুন।'
+                : 'All active classrooms are up to date. View payment history & receipts anytime.'}
+          </div>
+          <Link href="/dashboard/payments" className="mt-auto">
+            <Button className="w-full rounded-2xl bg-orange-500 font-bold text-white hover:bg-orange-600 shadow-none">
+              <CreditCard className="mr-2 h-4 w-4" />
+              {locale === 'bn' ? 'পেমেন্ট ও রিসিট দেখুন' : 'Payments & Receipts'}
+            </Button>
+          </Link>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <Link href="/dashboard/courses">
-            <Button variant="outline" size="sm">
-              <BookOpen className="mr-1.5 h-4 w-4" /> {t.nav.courses}
+        {/* Card 2: Children / Learner Profile (Lavender) */}
+        <div className="rounded-3xl bg-[var(--tp-student-soft)] p-5 shadow-[var(--tp-shadow-card)] ring-1 ring-purple-500/20 flex flex-col gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-purple-500/15 text-[var(--tp-student-accent)]">
+              <Users className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-3xl font-extrabold tabular-nums text-[var(--tp-ink)]">
+                {summary.childrenCount}
+              </p>
+              <p className="text-sm font-semibold text-[var(--tp-ink-muted)]">
+                {isSelf
+                  ? locale === 'bn'
+                    ? 'সক্রিয় প্রোফাইল'
+                    : 'Learner Profile'
+                  : locale === 'bn'
+                    ? 'নিবন্ধিত সন্তান'
+                    : 'Registered Children'}
+              </p>
+            </div>
+          </div>
+          <div className="rounded-2xl bg-[var(--tp-surface)]/80 px-4 py-3 text-sm text-[var(--tp-ink)] flex flex-wrap gap-2">
+            {enrollments.length > 0 ? (
+              Array.from(new Set(enrollments.map((e) => e.student.name))).map((name) => (
+                <span
+                  key={name}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--tp-student-soft)] px-3 py-1 text-xs font-semibold text-[var(--tp-student-accent)]"
+                >
+                  <User className="h-3 w-3" /> {name}
+                </span>
+              ))
+            ) : (
+              <span className="text-[var(--tp-ink-muted)]">
+                {locale === 'bn'
+                  ? 'নতুন কোর্সে ভর্তি হতে সন্তান যুক্ত করুন।'
+                  : 'Add a child profile to get started.'}
+              </span>
+            )}
+          </div>
+          <Link href={isSelf ? '/dashboard/profile' : '/dashboard/students'} className="mt-auto">
+            <Button className="w-full rounded-2xl bg-purple-600 font-bold text-white hover:bg-purple-700 shadow-none">
+              <Users className="mr-2 h-4 w-4" />
+              {isSelf
+                ? locale === 'bn'
+                  ? 'আমার প্রোফাইল'
+                  : 'Manage Profile'
+                : locale === 'bn'
+                  ? 'সন্তান ম্যানেজ করুন'
+                  : 'Manage Children'}
             </Button>
           </Link>
-          <Link href="/dashboard/students">
-            <Button variant="outline" size="sm">
-              <Users className="mr-1.5 h-4 w-4" /> {t.nav.students}
+        </div>
+
+        {/* Card 3: Enrolled Courses (Sky) */}
+        <div className="rounded-3xl bg-[var(--tp-course-soft)] p-5 shadow-[var(--tp-shadow-card)] ring-1 ring-sky-500/20 flex flex-col gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sky-500/15 text-[var(--tp-course-accent)]">
+              <BookOpen className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-3xl font-extrabold tabular-nums text-[var(--tp-ink)]">
+                {summary.activeCount}
+              </p>
+              <p className="text-sm font-semibold text-[var(--tp-ink-muted)]">
+                {locale === 'bn' ? 'অ্যাক্টিভ ক্লাসরুম' : 'Active Classrooms'}
+              </p>
+            </div>
+          </div>
+          <div className="rounded-2xl bg-[var(--tp-surface)]/80 px-4 py-3 text-sm text-[var(--tp-ink-muted)]">
+            {enrollments.length > 0 ? (
+              <p className="font-semibold text-[var(--tp-ink)]">
+                {Array.from(
+                  new Set(
+                    enrollments.map((e) =>
+                      locale === 'bn' && e.course.nameBn ? e.course.nameBn : e.course.name
+                    )
+                  )
+                ).join(' • ')}
+              </p>
+            ) : (
+              <span>
+                {locale === 'bn' ? 'এখনো কোনো কোর্সে ভর্তি হননি।' : 'No courses enrolled yet.'}
+              </span>
+            )}
+          </div>
+          <Link href="/dashboard/courses" className="mt-auto">
+            <Button className="w-full rounded-2xl bg-sky-500 font-bold text-white hover:bg-sky-600 shadow-none">
+              <BookOpen className="mr-2 h-4 w-4" />
+              {locale === 'bn' ? 'সব কোর্স দেখুন' : 'Browse Courses'}
             </Button>
           </Link>
-          <Link href="/dashboard/payments">
-            <Button variant="outline" size="sm">
-              <Receipt className="mr-1.5 h-4 w-4" /> {t.nav.payments}
-            </Button>
-          </Link>
-          <Link href="/dashboard/memberships">
-            <Button variant="outline" size="sm">
-              <Award className="mr-1.5 h-4 w-4" /> {t.nav.memberships}
+        </div>
+
+        {/* Card 4: Your Profile (Bubblegum) */}
+        <div className="rounded-3xl bg-[var(--tp-profile-soft)] p-5 shadow-[var(--tp-shadow-card)] ring-1 ring-pink-500/20 flex flex-col gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-pink-500/15 text-[var(--tp-cta)]">
+              <User className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-lg font-extrabold text-[var(--tp-ink)]">
+                {user?.name || 'Account'}
+              </p>
+              <p className="text-sm font-semibold text-[var(--tp-ink-muted)]">
+                {locale === 'bn' ? 'আপনার প্রোফাইল' : 'Your Profile'}
+              </p>
+            </div>
+          </div>
+          <div className="space-y-1.5 rounded-2xl bg-[var(--tp-surface)]/80 px-4 py-3 text-xs text-[var(--tp-ink-muted)]">
+            <p className="flex items-center gap-2 text-[var(--tp-ink)] font-medium">
+              <Phone className="h-3.5 w-3.5 text-[var(--tp-cta)]" /> {user?.phone}
+            </p>
+            {user?.district && (
+              <p className="flex items-center gap-2">
+                <MapPin className="h-3.5 w-3.5 text-[var(--tp-cta)]" /> {user.district}
+              </p>
+            )}
+            {user?.facebookProfile && (
+              <a
+                href={user.facebookProfile}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 text-sky-600 hover:underline dark:text-sky-400"
+              >
+                <ExternalLink className="h-3.5 w-3.5" /> Facebook Profile
+              </a>
+            )}
+          </div>
+          <Link href="/dashboard/profile" className="mt-auto">
+            <Button className="w-full rounded-2xl font-bold shadow-none">
+              <User className="mr-2 h-4 w-4" />
+              {locale === 'bn' ? 'প্রোফাইল এডিট করুন' : 'Edit Profile'}
             </Button>
           </Link>
         </div>
       </div>
 
-      {/* Classroom Cards */}
-      {loading ? (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
-      ) : enrollments.length === 0 ? (
-        <Card className="p-10 text-center space-y-4">
-          <p className="text-muted-foreground">{t.dashboard.noEnrollments}</p>
-          <Link href="/dashboard/courses">
-            <Button>
-              <Sparkles className="mr-1.5 h-4 w-4" /> {t.dashboard.browseCourses}
-            </Button>
+      {/* Live Child + Batch Interactive Preview Cards */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xl font-extrabold text-[var(--tp-ink)]">
+            {t.dashboard.yourClassrooms}
+          </h3>
+          <Link
+            href="/dashboard/courses"
+            className="text-sm font-bold text-[var(--tp-course-accent)] hover:underline"
+          >
+            {locale === 'bn' ? 'নতুন কোর্স যুক্ত করুন' : 'Enroll in a Course'}
           </Link>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {enrollments.map((enr) => {
-            const live = liveByBatch[enr.batch.id];
-            const isLiveOrStarting =
-              enr.accessState.hasAccess &&
-              live &&
-              (live.status === 'live' || live.status === 'starting') &&
-              Boolean(live.meetUrl);
-
-            const courseTitle =
-              locale === 'bn' && enr.course.nameBn ? enr.course.nameBn : enr.course.name;
-
-            return (
-              <Card
-                key={enr.id}
-                className={cn(
-                  'flex flex-col transition-all',
-                  isLiveOrStarting && 'classroom-card-live border-[color:var(--domain-live-border)]'
-                )}
-              >
-                <CardHeader className="space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge variant="course">{enr.student.name}</Badge>
-                    {isLiveOrStarting && live ? (
-                      <LiveClassBadge
-                        status={live.status}
-                        effectiveStartAt={live.effectiveStartAt}
-                      />
-                    ) : enr.accessState.emergencyActive ? (
-                      <Badge variant="warning">
-                        <Clock className="mr-1 h-3 w-3" />
-                        {enr.accessState.remainingHours}h ({t.dashboard.emergencyActiveBadge})
-                      </Badge>
-                    ) : enr.accessState.paidActive ? (
-                      <Badge variant="success">
-                        {enr.accessState.remainingDays} {t.common.daysLeft}
-                      </Badge>
-                    ) : (
-                      <Badge variant="destructive">
-                        <Lock className="mr-1 h-3 w-3" /> {t.common.expired}
-                      </Badge>
-                    )}
-                  </div>
-                  <CardTitle className="text-xl">{courseTitle}</CardTitle>
-                  <CardDescription>
-                    {enr.batch.name}
-                    {enr.batch.timingDisplay ? ` • ${enr.batch.timingDisplay}` : ''}
-                  </CardDescription>
-                </CardHeader>
-
-                <CardContent className="flex-1 space-y-3">
-                  {!enr.accessState.hasAccess && (
-                    <div className="rounded-xl border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                      {t.dashboard.accessExpiredNotice}
-                    </div>
-                  )}
-
-                  {isLiveOrStarting && live && (
-                    <Button
-                      className="w-full bg-[color:var(--domain-live)] text-white hover:opacity-95"
-                      onClick={() => handleJoinLive(enr.id, live.sessionId)}
-                      disabled={joiningId === enr.id}
-                    >
-                      <Video className="mr-2 h-4 w-4" />
-                      {t.dashboard.joinLiveClass}
-                    </Button>
-                  )}
-                </CardContent>
-
-                <CardFooter className="flex flex-col gap-2">
-                  {enr.accessState.hasAccess ? (
-                    <div className="flex w-full gap-2">
-                      <Link href={`/dashboard/classrooms/${enr.id}`} className="flex-1">
-                        <Button className="w-full" variant={isLiveOrStarting ? 'outline' : 'default'}>
-                          {t.dashboard.enterClassroom} <ArrowRight className="ml-1.5 h-4 w-4" />
-                        </Button>
-                      </Link>
-                      {enr.accessState.remainingDays <= 5 && (
-                        <Link href={`/dashboard/enroll?renew=${enr.id}`}>
-                          <Button variant="secondary" size="sm">
-                            {t.dashboard.renewNow}
-                          </Button>
-                        </Link>
-                      )}
-                    </div>
-                  ) : (
-                    <>
-                      <Link href={`/dashboard/enroll?renew=${enr.id}`} className="w-full">
-                        <Button className="w-full">
-                          <CreditCard className="mr-1.5 h-4 w-4" />
-                          {t.dashboard.makePayment}
-                        </Button>
-                      </Link>
-                      {enr.accessState.canUseEmergency && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="w-full text-xs text-amber-700 dark:text-amber-300"
-                          onClick={() => setEmergencyEnrollmentId(enr.id)}
-                        >
-                          <Clock className="mr-1.5 h-3.5 w-3.5" />
-                          {t.dashboard.emergencyAccessBtn}
-                        </Button>
-                      )}
-                    </>
-                  )}
-                </CardFooter>
-              </Card>
-            );
-          })}
         </div>
-      )}
+
+        {enrollments.length === 0 ? (
+          <div className="tp-surface-card rounded-3xl p-10 text-center space-y-4">
+            <p className="text-[var(--tp-ink-muted)]">{t.dashboard.noEnrollments}</p>
+            <Link href="/dashboard/courses">
+              <Button className="rounded-full px-7 font-bold">
+                <Sparkles className="mr-1.5 h-4 w-4" /> {t.dashboard.browseCourses}
+              </Button>
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {enrollments.map((enr) => {
+              const live = liveByBatch[enr.batch.id];
+              const isLiveOrStarting =
+                enr.accessState.hasAccess &&
+                live &&
+                (live.status === 'live' || live.status === 'starting') &&
+                Boolean(live.meetUrl);
+
+              const courseTitle =
+                locale === 'bn' && enr.course.nameBn ? enr.course.nameBn : enr.course.name;
+
+              return (
+                <article
+                  key={enr.id}
+                  className={cn(
+                    'tp-surface-card tp-surface-card-hover flex flex-col overflow-hidden rounded-3xl',
+                    isLiveOrStarting && 'tp-classroom-live ring-2 ring-[var(--tp-live-accent)]'
+                  )}
+                >
+                  <div
+                    className={cn(
+                      'h-1.5 w-full',
+                      isLiveOrStarting
+                        ? 'bg-[var(--tp-live-accent)]'
+                        : enr.accessState.hasAccess
+                          ? 'bg-[var(--tp-course-accent)]'
+                          : 'bg-orange-400'
+                    )}
+                  />
+                  <div className="flex flex-1 flex-col gap-4 p-5 sm:p-6">
+                    {/* Header */}
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="space-y-1">
+                        <Badge variant="course" className="rounded-full">
+                          {enr.student.name}
+                        </Badge>
+                        <h4 className="text-lg font-extrabold text-[var(--tp-ink)]">
+                          {courseTitle}
+                        </h4>
+                        <p className="text-xs font-medium text-[var(--tp-ink-muted)]">
+                          {enr.batch.name}
+                          {enr.batch.timingDisplay ? ` • ${enr.batch.timingDisplay}` : ''}
+                        </p>
+                      </div>
+
+                      {isLiveOrStarting && live ? (
+                        <LiveClassBadge
+                          status={live.status}
+                          effectiveStartAt={live.effectiveStartAt}
+                        />
+                      ) : enr.accessState.emergencyActive ? (
+                        <Badge variant="warning">
+                          <Clock className="mr-1 h-3 w-3" />
+                          {enr.accessState.remainingHours}h ({t.dashboard.emergencyActiveBadge})
+                        </Badge>
+                      ) : enr.accessState.paidActive ? (
+                        <Badge variant="success" className="tabular-nums">
+                          {enr.accessState.remainingDays} {t.common.daysLeft}
+                        </Badge>
+                      ) : (
+                        <Badge variant="destructive">
+                          <Lock className="mr-1 h-3 w-3" /> {t.common.expired}
+                        </Badge>
+                      )}
+                    </div>
+
+                    {/* Locked Notice OR Latest Updates Preview */}
+                    {!enr.accessState.hasAccess ? (
+                      <div className="rounded-2xl bg-amber-50 p-4 text-xs leading-relaxed text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                        {t.dashboard.accessExpiredNotice}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="rounded-2xl bg-[var(--tp-surface-subtle)] p-3.5 space-y-2">
+                          <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--tp-ink)]">
+                            <Bell className="h-3.5 w-3.5 text-[var(--tp-cta)]" />
+                            {locale === 'bn' ? 'সর্বশেষ নোটিশ' : 'Latest Notices'}
+                          </p>
+                          {enr.latestAnnouncements.length === 0 ? (
+                            <p className="text-[11px] text-[var(--tp-ink-muted)]">
+                              {t.classroom.noAnnouncements}
+                            </p>
+                          ) : (
+                            enr.latestAnnouncements.map((a) => (
+                              <div key={a.id} className="text-[11px]">
+                                <p className="truncate font-semibold text-[var(--tp-ink)]">
+                                  {a.title}
+                                </p>
+                                <p className="line-clamp-1 text-[var(--tp-ink-muted)]">
+                                  {a.body}
+                                </p>
+                              </div>
+                            ))
+                          )}
+                        </div>
+
+                        <div className="rounded-2xl bg-[var(--tp-surface-subtle)] p-3.5 space-y-2">
+                          <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--tp-ink)]">
+                            <FolderOpen className="h-3.5 w-3.5 text-[var(--tp-resource-accent)]" />
+                            {locale === 'bn' ? 'নতুন রিসোর্স' : 'Latest Resources'}
+                          </p>
+                          {enr.latestResources.length === 0 ? (
+                            <p className="text-[11px] text-[var(--tp-ink-muted)]">
+                              {t.classroom.noResources}
+                            </p>
+                          ) : (
+                            enr.latestResources.map((r) => (
+                              <div key={r.id} className="text-[11px]">
+                                <p className="truncate font-semibold text-[var(--tp-ink)]">
+                                  {r.title}
+                                </p>
+                                <p className="text-[var(--tp-ink-muted)]">
+                                  {new Date(r.effectiveAt).toLocaleDateString()}
+                                </p>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Actions */}
+                    <div className="mt-auto flex flex-col gap-2 pt-1 sm:flex-row">
+                      {isLiveOrStarting && live && (
+                        <Button
+                          className="flex-1 rounded-full bg-[var(--tp-live-accent)] font-bold text-white hover:opacity-95 shadow-none"
+                          onClick={() => handleJoinLive(enr.id, live.sessionId)}
+                          disabled={joiningId === enr.id}
+                        >
+                          <Video className="mr-2 h-4 w-4" />
+                          {t.dashboard.joinLiveClass}
+                        </Button>
+                      )}
+
+                      {enr.accessState.hasAccess ? (
+                        <>
+                          <Link
+                            href={`/dashboard/classrooms/${enr.id}`}
+                            className="flex-1"
+                          >
+                            <Button
+                              variant={isLiveOrStarting ? 'outline' : 'default'}
+                              className="w-full rounded-full font-bold"
+                            >
+                              {t.dashboard.enterClassroom}
+                              <ArrowRight className="ml-1.5 h-4 w-4" />
+                            </Button>
+                          </Link>
+                          {enr.accessState.remainingDays <= 5 && (
+                            <Link href={`/dashboard/enroll?renew=${enr.id}`}>
+                              <Button variant="secondary" className="w-full rounded-full sm:w-auto">
+                                {t.dashboard.renewNow}
+                              </Button>
+                            </Link>
+                          )}
+                        </>
+                      ) : (
+                        <div className="flex w-full flex-col gap-2">
+                          <Link href={`/dashboard/enroll?renew=${enr.id}`} className="w-full">
+                            <Button className="w-full rounded-full font-bold">
+                              <CreditCard className="mr-1.5 h-4 w-4" />
+                              {t.dashboard.makePayment}
+                            </Button>
+                          </Link>
+                          {enr.accessState.canUseEmergency && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="w-full rounded-full text-xs text-amber-700 dark:text-amber-300"
+                              onClick={() => setEmergencyEnrollmentId(enr.id)}
+                            >
+                              <Clock className="mr-1.5 h-3.5 w-3.5" />
+                              {t.dashboard.emergencyAccessBtn}
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {emergencyEnrollmentId && (
         <EmergencyAccessModal
           enrollmentId={emergencyEnrollmentId}
           open={Boolean(emergencyEnrollmentId)}
           onOpenChange={(open) => !open && setEmergencyEnrollmentId(null)}
-          onActivated={() => void loadEnrollments()}
+          onActivated={() => void loadOverview()}
         />
       )}
     </div>

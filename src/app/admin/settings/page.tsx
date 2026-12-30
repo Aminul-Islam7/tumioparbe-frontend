@@ -12,6 +12,7 @@ import {
   Save,
   Unplug,
   Video,
+  Wallet,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -46,6 +47,19 @@ function AdminSettingsInner() {
   const [meetStatus, setMeetStatus] = useState<MeetStatus | null>(null);
   const [loadingMeet, setLoadingMeet] = useState(true);
   const [disconnecting, setDisconnecting] = useState(false);
+  const [smsBalance, setSmsBalance] = useState<string | null>(null);
+  const [loadingBalance, setLoadingBalance] = useState(false);
+
+  const checkSmsBalance = async () => {
+    setLoadingBalance(true);
+    try {
+      const res = await fetch('/api/admin/sms/balance');
+      const d = await res.json();
+      setSmsBalance(d.configured ? (d.balance || 'Unavailable') : 'Not configured');
+    } finally {
+      setLoadingBalance(false);
+    }
+  };
 
   const loadMeetStatus = useCallback(async () => {
     setLoadingMeet(true);
@@ -137,6 +151,30 @@ function AdminSettingsInner() {
       <h1 className="text-2xl font-extrabold tracking-tight text-[var(--tp-ink)]">
         System Settings &amp; Integrations
       </h1>
+
+      {/* GreenWeb SMS Balance Card (restored from old Settings page) */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-4 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <Wallet className="h-4 w-4" />
+            </div>
+            <div>
+              <CardTitle className="text-base">GreenWeb SMS Balance</CardTitle>
+              <CardDescription>Check live credit balance for your SMS gateway</CardDescription>
+            </div>
+          </div>
+          <Button variant="outline" size="sm" className="rounded-full" onClick={checkSmsBalance} disabled={loadingBalance}>
+            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loadingBalance ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+        </CardHeader>
+        <CardContent>
+          <p className="text-2xl font-extrabold tabular-nums text-[var(--tp-ink)]">
+            {smsBalance ?? 'Click refresh to load'}
+          </p>
+        </CardContent>
+      </Card>
 
       {/* One-Click Google Meet OAuth Integration Card */}
       <Card>

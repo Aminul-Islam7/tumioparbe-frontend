@@ -85,10 +85,10 @@ async function run() {
         phone: testPhone,
         otpCode: devOtp,
         name: 'Test Guardian',
+        district: 'Dhaka',
         studentName: 'Test Child',
         studentGrade: 'Class 4',
         password: 'TestPassword123!',
-        confirmPassword: 'TestPassword123!',
       }),
     });
     assert.equal(res.status, 201);
@@ -108,7 +108,6 @@ async function run() {
         otpCode: devOtp,
         name: 'Replay Attacker',
         password: 'TestPassword123!',
-        confirmPassword: 'TestPassword123!',
       }),
     });
     assert.ok(replay.status === 400 || replay.status === 409);

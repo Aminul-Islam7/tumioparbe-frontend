@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CheckCircle2, KeyRound, Loader2 } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { forgotPasswordResetSchema, type ForgotPasswordResetInput } from '@/lib/validators/auth';
 import { useI18n } from '@/i18n/provider';
@@ -20,6 +20,7 @@ export default function ForgotPasswordPage() {
   const [cooldown, setCooldown] = useState(0);
   const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -28,7 +29,7 @@ export default function ForgotPasswordPage() {
     formState: { errors, isSubmitting },
   } = useForm<ForgotPasswordResetInput>({
     resolver: zodResolver(forgotPasswordResetSchema),
-    defaultValues: { phone: '', otpCode: '', newPassword: '', confirmPassword: '' },
+    defaultValues: { phone: '', otpCode: '', newPassword: '' },
   });
 
   const phoneValue = watch('phone');
@@ -182,32 +183,25 @@ export default function ForgotPasswordPage() {
               <Label htmlFor="newPassword" className="text-sm font-semibold text-[var(--tp-ink)]">
                 {t.auth.newPasswordLabel}
               </Label>
-              <Input
-                id="newPassword"
-                type="password"
-                className="h-11 rounded-2xl bg-[var(--tp-surface-subtle)] border-transparent px-4 focus-visible:border-[var(--tp-cta)] focus-visible:bg-[var(--tp-surface)]"
-                {...register('newPassword')}
-              />
+              <div className="relative">
+                <Input
+                  id="newPassword"
+                  type={showPassword ? 'text' : 'password'}
+                  className="h-11 rounded-2xl bg-[var(--tp-surface-subtle)] border-transparent pl-4 pr-10 focus-visible:border-[var(--tp-cta)] focus-visible:bg-[var(--tp-surface)]"
+                  {...register('newPassword')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--tp-ink-muted)]"
+                  aria-label="Toggle password visibility"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
               {errors.newPassword && (
                 <p className="text-xs font-medium text-red-600 dark:text-red-400">
                   {errors.newPassword.message}
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="confirmPassword" className="text-sm font-semibold text-[var(--tp-ink)]">
-                {t.auth.confirmPasswordLabel}
-              </Label>
-              <Input
-                id="confirmPassword"
-                type="password"
-                className="h-11 rounded-2xl bg-[var(--tp-surface-subtle)] border-transparent px-4 focus-visible:border-[var(--tp-cta)] focus-visible:bg-[var(--tp-surface)]"
-                {...register('confirmPassword')}
-              />
-              {errors.confirmPassword && (
-                <p className="text-xs font-medium text-red-600 dark:text-red-400">
-                  {errors.confirmPassword.message}
                 </p>
               )}
             </div>

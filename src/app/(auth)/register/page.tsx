@@ -23,6 +23,7 @@ import { sanitizeNextPath } from '@/lib/security';
 import { useI18n } from '@/i18n/provider';
 import { Input, Label } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { DistrictSelect } from '@/components/shared/district-select';
 import { cn } from '@/lib/utils';
 
 type Step = 1 | 2 | 3;
@@ -57,8 +58,9 @@ function RegisterFormInner() {
       otpCode: '',
       name: '',
       password: '',
-      confirmPassword: '',
+      district: '',
       contactEmail: '',
+      facebookProfile: '',
       studentName: '',
       studentGrade: '',
     },
@@ -496,68 +498,88 @@ function RegisterFormInner() {
           )}
 
           <div className="space-y-1.5">
-            <Label htmlFor="contactEmail" className="text-sm font-semibold text-[var(--tp-ink)]">
-              {t.auth.emailOptionalLabel}
+            <Label htmlFor="district" className="text-sm font-semibold text-[var(--tp-ink)]">
+              {t.auth.districtLabel} <span className="text-red-500">*</span>
             </Label>
-            <Input
-              id="contactEmail"
-              type="email"
-              placeholder="name@example.com"
-              className="h-11 rounded-2xl bg-[var(--tp-surface-subtle)] border-transparent px-4 focus-visible:border-[var(--tp-cta)] focus-visible:bg-[var(--tp-surface)]"
-              {...register('contactEmail')}
+            <DistrictSelect
+              id="district"
+              required
+              value={watch('district') || ''}
+              onChange={(val) => setValue('district', val, { shouldValidate: true })}
             />
-            {errors.contactEmail && (
+            {errors.district && (
               <p className="text-xs font-medium text-red-600 dark:text-red-400">
-                {errors.contactEmail.message}
+                {errors.district.message}
               </p>
             )}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="password" className="text-sm font-semibold text-[var(--tp-ink)]">
-                {t.auth.passwordLabel}
-              </Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  className="h-11 rounded-2xl bg-[var(--tp-surface-subtle)] border-transparent pl-4 pr-10 focus-visible:border-[var(--tp-cta)] focus-visible:bg-[var(--tp-surface)]"
-                  {...register('password')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((s) => !s)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--tp-ink-muted)]"
-                  aria-label="Toggle password visibility"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              {errors.password && (
-                <p className="text-xs font-medium text-red-600 dark:text-red-400">
-                  {errors.password.message}
-                </p>
-              )}
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="confirmPassword" className="text-sm font-semibold text-[var(--tp-ink)]">
-                {t.auth.confirmPasswordLabel}
+              <Label htmlFor="contactEmail" className="text-sm font-semibold text-[var(--tp-ink)]">
+                {t.auth.emailOptionalLabel}
               </Label>
               <Input
-                id="confirmPassword"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="new-password"
+                id="contactEmail"
+                type="email"
+                placeholder="name@example.com"
                 className="h-11 rounded-2xl bg-[var(--tp-surface-subtle)] border-transparent px-4 focus-visible:border-[var(--tp-cta)] focus-visible:bg-[var(--tp-surface)]"
-                {...register('confirmPassword')}
+                {...register('contactEmail')}
               />
-              {errors.confirmPassword && (
+              {errors.contactEmail && (
                 <p className="text-xs font-medium text-red-600 dark:text-red-400">
-                  {errors.confirmPassword.message}
+                  {errors.contactEmail.message}
                 </p>
               )}
             </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="facebookProfile" className="text-sm font-semibold text-[var(--tp-ink)]">
+                {t.auth.facebookOptionalLabel}
+              </Label>
+              <Input
+                id="facebookProfile"
+                type="url"
+                placeholder={t.auth.facebookPlaceholder}
+                className="h-11 rounded-2xl bg-[var(--tp-surface-subtle)] border-transparent px-4 focus-visible:border-[var(--tp-cta)] focus-visible:bg-[var(--tp-surface)]"
+                {...register('facebookProfile')}
+              />
+              {errors.facebookProfile && (
+                <p className="text-xs font-medium text-red-600 dark:text-red-400">
+                  {errors.facebookProfile.message}
+                </p>
+              )}
+            </div>
+          </div>
+          <p className="-mt-2 text-xs text-[var(--tp-ink-muted)]">{t.auth.emailHint}</p>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="password" className="text-sm font-semibold text-[var(--tp-ink)]">
+              {t.auth.passwordLabel}
+            </Label>
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                placeholder={t.auth.passwordPlaceholder}
+                className="h-11 rounded-2xl bg-[var(--tp-surface-subtle)] border-transparent pl-4 pr-10 focus-visible:border-[var(--tp-cta)] focus-visible:bg-[var(--tp-surface)]"
+                {...register('password')}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((s) => !s)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--tp-ink-muted)]"
+                aria-label="Toggle password visibility"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+            {errors.password && (
+              <p className="text-xs font-medium text-red-600 dark:text-red-400">
+                {errors.password.message}
+              </p>
+            )}
           </div>
 
           <Button

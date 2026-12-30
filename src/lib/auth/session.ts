@@ -13,7 +13,7 @@ export interface SessionUser {
   phone: string;
   phoneVerified: boolean;
   contactEmail: string | null;
-  address: string | null;
+  district: string | null;
   facebookProfile: string | null;
   role: 'user' | 'teacher' | 'admin';
   accountType: 'parent' | 'self';
@@ -135,7 +135,7 @@ export async function getCurrentSession(): Promise<ActiveSessionContext | null> 
         phone: users.phone,
         phoneVerified: users.phoneVerified,
         contactEmail: users.contactEmail,
-        address: users.address,
+        district: users.district,
         facebookProfile: users.facebookProfile,
         role: users.role,
         accountType: users.accountType,

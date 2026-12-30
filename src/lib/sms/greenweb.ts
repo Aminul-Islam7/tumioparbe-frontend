@@ -40,10 +40,15 @@ function interpolateTemplate(
   body: string,
   variables: Record<string, string | number> = {}
 ): string {
-  return body.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key: string) => {
-    const val = variables[key];
-    return val !== undefined && val !== null ? String(val) : '';
-  });
+  return body
+    .replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key: string) => {
+      const val = variables[key];
+      return val !== undefined && val !== null ? String(val) : '';
+    })
+    .replace(/\{\s*([a-zA-Z0-9_]+)\s*\}/g, (_, key: string) => {
+      const val = variables[key];
+      return val !== undefined && val !== null ? String(val) : '';
+    });
 }
 
 function maskMessageForLog(message: string, secrets: string[] = []): string {
