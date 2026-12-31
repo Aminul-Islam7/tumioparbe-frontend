@@ -36,6 +36,7 @@ const createResourceSchema = z.object({
         .refine(isSafeHttpUrl, 'External URL must use http:// or https://')
         .optional(),
       durationSeconds: z.number().int().optional(),
+      allowDownload: z.boolean().optional().default(false),
     })
   ),
 });
@@ -118,13 +119,16 @@ export async function POST(req: Request) {
       }
     }
 
+    const anyDownloadable =
+      data.allowDownload || data.attachments.some((a) => Boolean(a.allowDownload));
+
     const [created] = await db
       .insert(resources)
       .values({
         courseId: data.courseId,
         title: data.title,
         description: data.description || null,
-        allowDownload: data.allowDownload,
+        allowDownload: anyDownloadable,
         enrollmentScopeMode: data.enrollmentScopeMode,
         createdByUserId: guard.session.user.id,
       })
@@ -141,6 +145,7 @@ export async function POST(req: Request) {
           r2Key: a.r2Key || null,
           externalUrl: a.externalUrl || null,
           durationSeconds: a.durationSeconds ?? null,
+          allowDownload: Boolean(a.allowDownload),
           sortOrder: idx,
         }))
       );

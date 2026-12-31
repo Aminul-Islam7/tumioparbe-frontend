@@ -173,6 +173,7 @@ export const resourceAttachments = pgTable(
         r2Key: text('r2_key'),
         externalUrl: text('external_url'),
         durationSeconds: integer('duration_seconds'),
+        allowDownload: boolean('allow_download').notNull().default(false),
         sortOrder: integer('sort_order').notNull().default(0),
         createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     },

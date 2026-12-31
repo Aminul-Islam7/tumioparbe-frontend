@@ -15,6 +15,12 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CustomSelect } from '@/components/ui/custom-select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -33,19 +39,29 @@ interface SelectedFileItem {
   file: File;
   mediaType: DetectedMediaType;
   previewUrl: string | null;
+  allowDownload: boolean;
 }
 
 function detectMediaType(file: File): DetectedMediaType {
   const mime = (file.type || '').toLowerCase();
   const ext = file.name.split('.').pop()?.toLowerCase() || '';
 
-  if (mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'bmp'].includes(ext)) {
+  if (
+    mime.startsWith('image/') ||
+    ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'bmp'].includes(ext)
+  ) {
     return 'image';
   }
-  if (mime.startsWith('audio/') || ['mp3', 'wav', 'm4a', 'ogg', 'aac', 'flac', 'opus'].includes(ext)) {
+  if (
+    mime.startsWith('audio/') ||
+    ['mp3', 'wav', 'm4a', 'ogg', 'aac', 'flac', 'opus'].includes(ext)
+  ) {
     return 'audio';
   }
-  if (mime.startsWith('video/') || ['mp4', 'webm', 'mov', 'mkv', 'avi', 'm4v'].includes(ext)) {
+  if (
+    mime.startsWith('video/') ||
+    ['mp4', 'webm', 'mov', 'mkv', 'avi', 'm4v'].includes(ext)
+  ) {
     return 'video';
   }
   if (mime === 'application/pdf' || ext === 'pdf') {
@@ -62,7 +78,11 @@ function formatBytes(bytes: number): string {
 
 const TYPE_META: Record<
   DetectedMediaType,
-  { label: string; badgeVariant: 'course' | 'live' | 'resource' | 'warning' | 'secondary'; Icon: React.ComponentType<{ className?: string }> }
+  {
+    label: string;
+    badgeVariant: 'course' | 'live' | 'resource' | 'warning' | 'secondary';
+    Icon: React.ComponentType<{ className?: string }>;
+  }
 > = {
   audio: { label: 'Audio', badgeVariant: 'resource', Icon: FileAudio },
   video: { label: 'Video', badgeVariant: 'course', Icon: FileVideo },
@@ -81,12 +101,11 @@ export function PublishResourceForm({
   const [courseId, setCourseId] = useState('');
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
-  // Default to specific batches per UX requirement
   const [targetType, setTargetType] = useState<'course' | 'batch'>('batch');
   const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
   const [scopeMode, setScopeMode] = useState<'dynamic_all' | 'snapshot_current'>('dynamic_all');
-  const [allowDownload, setAllowDownload] = useState(false);
   const [files, setFiles] = useState<SelectedFileItem[]>([]);
+  const [previewTarget, setPreviewTarget] = useState<SelectedFileItem | null>(null);
   const [externalUrl, setExternalUrl] = useState('');
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -97,7 +116,6 @@ export function PublishResourceForm({
   const filesRef = useRef<SelectedFileItem[]>([]);
   filesRef.current = files;
 
-  // Clean up object URLs on unmount
   useEffect(() => {
     return () => {
       for (const item of filesRef.current) {
@@ -116,7 +134,10 @@ export function PublishResourceForm({
     const added: SelectedFileItem[] = arr.map((file) => {
       const mediaType = detectMediaType(file);
       const previewUrl =
-        mediaType === 'image' || mediaType === 'audio' || mediaType === 'video'
+        mediaType === 'image' ||
+        mediaType === 'audio' ||
+        mediaType === 'video' ||
+        mediaType === 'pdf'
           ? URL.createObjectURL(file)
           : null;
       return {
@@ -124,6 +145,7 @@ export function PublishResourceForm({
         file,
         mediaType,
         previewUrl,
+        allowDownload: false,
       };
     });
 
@@ -137,6 +159,12 @@ export function PublishResourceForm({
       if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
       return prev.filter((f) => f.id !== id);
     });
+  };
+
+  const toggleFileDownload = (id: string, next: boolean) => {
+    setFiles((prev) =>
+      prev.map((f) => (f.id === id ? { ...f, allowDownload: next } : f))
+    );
   };
 
   const clearAllFiles = () => {
@@ -230,6 +258,7 @@ export function PublishResourceForm({
           mimeType: item.file.type || 'application/octet-stream',
           fileSizeBytes: item.file.size,
           r2Key: preData.key,
+          allowDownload: item.allowDownload,
         });
       }
 
@@ -238,6 +267,7 @@ export function PublishResourceForm({
           mediaType: 'external_link',
           fileName: title.trim(),
           externalUrl: externalUrl.trim(),
+          allowDownload: false,
         });
       }
 
@@ -249,7 +279,7 @@ export function PublishResourceForm({
           courseId,
           title: title.trim(),
           description: desc.trim(),
-          allowDownload,
+          allowDownload: files.some((f) => f.allowDownload),
           enrollmentScopeMode: scopeMode,
           targetType,
           batchIds: targetType === 'batch' ? selectedBatchIds : undefined,
@@ -271,7 +301,6 @@ export function PublishResourceForm({
       setDesc('');
       setExternalUrl('');
       setSelectedBatchIds([]);
-      setAllowDownload(false);
       clearAllFiles();
       onPublished();
     } finally {
@@ -526,51 +555,100 @@ export function PublishResourceForm({
             </div>
           </div>
 
-          {/* Pre-upload Previews & List */}
+          {/* Pre-upload Previews & Per-file Download Toggle */}
           {files.length > 0 && (
             <div className="space-y-2.5 pt-2">
               {files.map((item) => {
                 const meta = TYPE_META[item.mediaType];
                 const Icon = meta.Icon;
+                const canPreviewModal =
+                  Boolean(item.previewUrl) &&
+                  (item.mediaType === 'image' || item.mediaType === 'pdf');
+
                 return (
                   <div
                     key={item.id}
-                    className="rounded-2xl bg-[var(--tp-surface-subtle)]/80 p-3 space-y-2.5"
+                    className="space-y-2.5 rounded-2xl bg-[var(--tp-surface-subtle)]/80 p-3"
                   >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
                         {item.mediaType === 'image' && item.previewUrl ? (
-                          /* eslint-disable-next-line @next/next/no-img-element */
-                          <img
-                            src={item.previewUrl}
-                            alt={item.file.name}
-                            className="h-12 w-12 shrink-0 rounded-xl object-cover bg-[var(--tp-surface)]"
-                          />
+                          <button
+                            type="button"
+                            onClick={() => setPreviewTarget(item)}
+                            className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[var(--tp-surface)] ring-1 ring-black/6 transition-transform hover:scale-105"
+                            title="Click to preview image"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={item.previewUrl}
+                              alt={item.file.name}
+                              className="h-full w-full object-cover"
+                            />
+                          </button>
+                        ) : item.mediaType === 'pdf' && item.previewUrl ? (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewTarget(item)}
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--tp-surface)] text-amber-600 shadow-xs transition-transform hover:scale-105 dark:text-amber-400"
+                            title="Click to preview PDF"
+                          >
+                            <Icon className="h-5 w-5" />
+                          </button>
                         ) : (
                           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--tp-surface)] text-[var(--tp-ink-muted)] shadow-xs">
                             <Icon className="h-5 w-5" />
                           </div>
                         )}
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-[var(--tp-ink)]">
-                            {item.file.name}
-                          </p>
+                          {canPreviewModal ? (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewTarget(item)}
+                              className="block max-w-full truncate text-left text-sm font-semibold text-[var(--tp-ink)] hover:text-[var(--tp-course-accent)] hover:underline"
+                            >
+                              {item.file.name}
+                            </button>
+                          ) : (
+                            <p className="truncate text-sm font-semibold text-[var(--tp-ink)]">
+                              {item.file.name}
+                            </p>
+                          )}
                           <div className="mt-1 flex flex-wrap items-center gap-2">
                             <Badge variant={meta.badgeVariant}>{meta.label}</Badge>
                             <span className="text-[11px] text-[var(--tp-ink-muted)]">
                               {formatBytes(item.file.size)}
                             </span>
+                            {canPreviewModal && (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewTarget(item)}
+                                className="text-[11px] font-semibold text-[var(--tp-course-accent)] hover:underline"
+                              >
+                                Preview
+                              </button>
+                            )}
                           </div>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => removeFile(item.id)}
-                        className="shrink-0 rounded-full p-1.5 text-[var(--tp-ink-muted)] transition-colors hover:bg-red-500/10 hover:text-red-600"
-                        aria-label={`Remove ${item.file.name}`}
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
+
+                      <div className="flex shrink-0 items-center gap-3">
+                        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--tp-ink-muted)]">
+                          <span>Allow download</span>
+                          <Switch
+                            checked={item.allowDownload}
+                            onCheckedChange={(v) => toggleFileDownload(item.id, v)}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => removeFile(item.id)}
+                          className="shrink-0 rounded-full p-1.5 text-[var(--tp-ink-muted)] transition-colors hover:bg-red-500/10 hover:text-red-600"
+                          aria-label={`Remove ${item.file.name}`}
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
 
                     {item.mediaType === 'audio' && item.previewUrl && (
@@ -606,12 +684,7 @@ export function PublishResourceForm({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/6 pt-4 dark:border-white/10">
-          <label className="flex items-center gap-2.5 text-xs font-semibold text-[var(--tp-ink)]">
-            <Switch checked={allowDownload} onCheckedChange={setAllowDownload} />
-            <span>Allow students to download</span>
-          </label>
-
+        <div className="flex items-center justify-end gap-3 border-t border-black/6 pt-4 dark:border-white/10">
           <Button
             type="submit"
             disabled={uploading}
@@ -622,6 +695,37 @@ export function PublishResourceForm({
           </Button>
         </div>
       </form>
+
+      {/* Pre-upload Image / PDF Preview Modal */}
+      <Dialog
+        open={Boolean(previewTarget)}
+        onOpenChange={(open) => !open && setPreviewTarget(null)}
+      >
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="truncate pr-6">
+              {previewTarget?.file.name}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="pb-6">
+            {previewTarget?.mediaType === 'image' && previewTarget.previewUrl && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={previewTarget.previewUrl}
+                alt={previewTarget.file.name}
+                className="mx-auto max-h-[68dvh] w-auto rounded-2xl object-contain"
+              />
+            )}
+            {previewTarget?.mediaType === 'pdf' && previewTarget.previewUrl && (
+              <iframe
+                src={previewTarget.previewUrl}
+                title={previewTarget.file.name}
+                className="h-[68dvh] w-full rounded-2xl border border-slate-200 dark:border-slate-700"
+              />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
