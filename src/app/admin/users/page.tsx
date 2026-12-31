@@ -196,7 +196,7 @@ export default function AdminUsersPage() {
                         <p className="mt-0.5 flex items-center gap-1 text-xs text-[var(--tp-ink-muted)]">
                           <MapPin className="h-3 w-3" /> {u.district || 'No district'}
                           {u.role === 'user' && u.childrenCount > 0
-                            ? ` • ${u.childrenCount} child(ren)`
+                            ? ` • ${u.childrenCount} ${u.childrenCount === 1 ? 'child' : 'children'}`
                             : ''}
                         </p>
                       </Link>
