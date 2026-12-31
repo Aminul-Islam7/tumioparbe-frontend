@@ -16,6 +16,10 @@ import {
 import { useI18n } from '@/i18n/provider';
 import { Badge } from '@/components/ui/badge';
 import { CardSkeleton } from '@/components/ui/skeleton';
+import {
+  AdminAnalyticsCharts,
+  type MonthlyMetric,
+} from '@/components/admin/analytics-charts';
 
 interface OverviewData {
   kpis: {
@@ -27,6 +31,7 @@ interface OverviewData {
     expiredEnrollments: number;
     totalRevenue: number;
   };
+  monthly: MonthlyMetric[];
   recentPayments: Array<{
     id: string;
     receiptNumber: string;
@@ -201,6 +206,11 @@ export default function AdminOverviewPage() {
           );
         })}
       </div>
+
+      {/* Monthly Line Charts */}
+      {data.monthly && data.monthly.length > 0 && (
+        <AdminAnalyticsCharts data={data.monthly} />
+      )}
 
       {/* Quick Actions */}
       <div className="tp-surface-card rounded-3xl p-5 sm:p-6 space-y-4">
