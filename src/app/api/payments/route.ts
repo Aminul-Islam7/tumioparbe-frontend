@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { desc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
-import { enrollments, paymentItems, payments, students } from '@/db/schema';
+import { courses, enrollments, paymentItems, payments, students } from '@/db/schema';
 import { requireAdmin, requireUser } from '@/lib/auth/rbac';
 import { manualPaymentSchema } from '@/lib/validators/academy';
 import { fulfillPayment, generateReceiptNumber } from '@/lib/payments/fulfillment';
@@ -37,48 +37,63 @@ export async function GET(req: Request) {
       )
     );
 
-  // Resolve student names from intentPayload (studentId or enrollmentId)
+  // Resolve student and course names from intentPayload (studentId/courseId or enrollmentId)
   const studentIds = new Set<string>();
+  const courseIds = new Set<string>();
   const enrollmentIds = new Set<string>();
   for (const p of paymentRows) {
     const payload = p.intentPayload as Record<string, unknown> | null;
     if (payload && typeof payload.studentId === 'string') studentIds.add(payload.studentId);
+    if (payload && typeof payload.courseId === 'string') courseIds.add(payload.courseId);
     if (payload && typeof payload.enrollmentId === 'string') enrollmentIds.add(payload.enrollmentId);
   }
 
-  const enrollmentStudentMap = new Map<string, string>();
+  const enrollmentMap = new Map<string, { studentId: string; courseId: string }>();
   if (enrollmentIds.size > 0) {
     const enrRows = await db
-      .select({ id: enrollments.id, studentId: enrollments.studentId })
+      .select({ id: enrollments.id, studentId: enrollments.studentId, courseId: enrollments.courseId })
       .from(enrollments)
       .where(inArray(enrollments.id, Array.from(enrollmentIds)));
     for (const e of enrRows) {
-      enrollmentStudentMap.set(e.id, e.studentId);
+      enrollmentMap.set(e.id, { studentId: e.studentId, courseId: e.courseId });
       studentIds.add(e.studentId);
+      courseIds.add(e.courseId);
     }
   }
 
-  const studentNameMap = new Map<string, string>();
-  if (studentIds.size > 0) {
-    const stuRows = await db
-      .select({ id: students.id, name: students.name })
-      .from(students)
-      .where(inArray(students.id, Array.from(studentIds)));
-    for (const s of stuRows) {
-      studentNameMap.set(s.id, s.name);
-    }
-  }
+  const [stuRows, courseRows] = await Promise.all([
+    studentIds.size > 0
+      ? db
+          .select({ id: students.id, name: students.name })
+          .from(students)
+          .where(inArray(students.id, Array.from(studentIds)))
+      : Promise.resolve([]),
+    courseIds.size > 0
+      ? db
+          .select({ id: courses.id, name: courses.name })
+          .from(courses)
+          .where(inArray(courses.id, Array.from(courseIds)))
+      : Promise.resolve([]),
+  ]);
+
+  const studentNameMap = new Map(stuRows.map((s) => [s.id, s.name]));
+  const courseNameMap = new Map(courseRows.map((c) => [c.id, c.name]));
 
   const enriched = paymentRows.map((p) => {
     const payload = p.intentPayload as Record<string, unknown> | null;
     const directStudentId = payload && typeof payload.studentId === 'string' ? payload.studentId : null;
+    const directCourseId = payload && typeof payload.courseId === 'string' ? payload.courseId : null;
     const enrId = payload && typeof payload.enrollmentId === 'string' ? payload.enrollmentId : null;
-    const resolvedStudentId = directStudentId || (enrId ? enrollmentStudentMap.get(enrId) ?? null : null);
+    const enr = enrId ? enrollmentMap.get(enrId) : undefined;
+    const resolvedStudentId = directStudentId || enr?.studentId || null;
+    const resolvedCourseId = directCourseId || enr?.courseId || null;
     const studentName = resolvedStudentId ? studentNameMap.get(resolvedStudentId) ?? null : null;
+    const courseName = resolvedCourseId ? courseNameMap.get(resolvedCourseId) ?? null : null;
 
     return {
       ...p,
       studentName,
+      courseName,
       items: items.filter((i) => i.paymentId === p.id),
     };
   });

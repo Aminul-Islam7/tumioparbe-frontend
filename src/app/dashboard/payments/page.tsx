@@ -124,7 +124,15 @@ export default function PaymentsPage() {
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-sm font-bold">{p.receiptNumber}</span>
+                      <span className="text-sm font-bold text-[var(--tp-ink)]">
+                        {(p as ReceiptPayment & { courseName?: string | null }).courseName ||
+                          p.purpose.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
+                      </span>
+                      {p.studentName && (
+                        <span className="text-xs font-medium text-[var(--tp-ink-muted)]">
+                          • {p.studentName}
+                        </span>
+                      )}
                       <Badge
                         className="capitalize"
                         variant={
@@ -139,8 +147,8 @@ export default function PaymentsPage() {
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {new Date(p.createdAt).toLocaleString()} •{' '}
-                      <span className="capitalize">{p.purpose.replace('_', ' ')}</span>
+                      <span className="font-mono">{p.receiptNumber}</span> •{' '}
+                      {new Date(p.createdAt).toLocaleString()}
                       {p.bkashTrxId ? ` • TrxID: ${p.bkashTrxId}` : ''}
                     </p>
                   </div>
