@@ -90,13 +90,15 @@ export default function StudentsPage() {
   const openAdd = () => {
     setEditing(null);
     setFormFeedback(null);
+    const defaultFather = students.find((s) => s.fatherName?.trim())?.fatherName?.trim() || '';
+    const defaultMother = students.find((s) => s.motherName?.trim())?.motherName?.trim() || '';
     reset({
       name: '',
       dateOfBirth: '',
       school: '',
       currentClass: '',
-      fatherName: '',
-      motherName: '',
+      fatherName: defaultFather,
+      motherName: defaultMother,
     });
     setModalOpen(true);
   };
