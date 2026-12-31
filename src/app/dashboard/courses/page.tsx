@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Calendar,
   CheckCircle2,
+  Clock,
   Tag,
   User,
 } from 'lucide-react';
@@ -176,12 +177,7 @@ export default function CoursesPage() {
                 )}
 
                 <div className="flex flex-1 flex-col gap-4 p-6">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-lg font-extrabold text-[var(--tp-ink)]">{title}</h3>
-                    <Badge variant="course" className="shrink-0 tabular-nums">
-                      {course.allowanceDays}d
-                    </Badge>
-                  </div>
+                  <h3 className="text-lg font-extrabold text-[var(--tp-ink)]">{title}</h3>
 
                   {desc && (
                     <p className="line-clamp-3 text-sm text-[var(--tp-ink-muted)]">{desc}</p>
@@ -210,7 +206,12 @@ export default function CoursesPage() {
 
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-[var(--tp-ink-muted)]">
-                        {t.dashboard.tuitionFeeLabel}
+                        {t.dashboard.tuitionFeeLabel}{' '}
+                        <span className="font-normal opacity-80">
+                          {locale === 'bn'
+                            ? `(প্রতি ${course.allowanceDays} দিন)`
+                            : `(every ${course.allowanceDays} days)`}
+                        </span>
                         {tuiDisc > 0 && tuiRaw > 0 && (
                           <span className="ml-1.5 font-bold text-emerald-600">
                             ({Math.round((tuiDisc / tuiRaw) * 100)}% off)
@@ -246,20 +247,20 @@ export default function CoursesPage() {
                     <div className="space-y-1.5">
                       <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--tp-ink-muted)]">
                         <Calendar className="h-3.5 w-3.5" />
-                        {locale === 'bn' ? 'ব্যাচসমূহ' : 'Available Batches'}
+                        {locale === 'bn' ? 'ব্যাচসমূহ' : 'Available Batches'} ({course.batches.length})
                       </p>
-                      <div className="space-y-1.5">
-                        {course.batches.slice(0, 3).map((b) => (
-                          <div
-                            key={b.id}
-                            className="rounded-xl bg-[var(--tp-surface-subtle)] px-3 py-2 text-xs"
-                          >
-                            <span className="font-semibold text-[var(--tp-ink)]">{b.name}</span>
-                            {b.timingDisplay && (
-                              <span className="ml-1.5 text-[var(--tp-ink-muted)]">
-                                • {b.timingDisplay}
-                              </span>
-                            )}
+                      <div className="max-h-[144px] space-y-2 overflow-y-auto rounded-2xl bg-[var(--tp-surface-subtle)] p-3.5">
+                        {course.batches.map((b) => (
+                          <div key={b.id} className="flex items-start gap-2 text-xs leading-snug">
+                            <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--tp-ink-muted)]" />
+                            <div className="min-w-0">
+                              <span className="font-semibold text-[var(--tp-ink)]">{b.name}</span>
+                              {b.timingDisplay && (
+                                <span className="text-[var(--tp-ink-muted)]">
+                                  : {b.timingDisplay}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         ))}
                       </div>
