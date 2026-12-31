@@ -113,7 +113,7 @@ export function DialogContent({
         {showClose && (
           <BaseDialog.Close
             aria-label="Close"
-            className="absolute right-4 top-4 z-30 rounded-full p-1.5 text-[var(--tp-ink-muted)] transition-colors hover:bg-[var(--tp-surface-subtle)] hover:text-[var(--tp-ink)] sm:top-4"
+            className="absolute right-5 top-4 z-30 rounded-full p-1.5 text-[var(--tp-ink-muted)] transition-colors hover:bg-[var(--tp-surface-subtle)] hover:text-[var(--tp-ink)]"
           >
             <X className="h-4 w-4" />
             <span className="sr-only">Close</span>
