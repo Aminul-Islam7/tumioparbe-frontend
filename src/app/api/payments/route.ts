@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { desc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
-import { paymentItems, payments } from '@/db/schema';
+import { enrollments, paymentItems, payments, students } from '@/db/schema';
 import { requireAdmin, requireUser } from '@/lib/auth/rbac';
 import { manualPaymentSchema } from '@/lib/validators/academy';
 import { fulfillPayment, generateReceiptNumber } from '@/lib/payments/fulfillment';
@@ -37,10 +37,51 @@ export async function GET(req: Request) {
       )
     );
 
-  const enriched = paymentRows.map((p) => ({
-    ...p,
-    items: items.filter((i) => i.paymentId === p.id),
-  }));
+  // Resolve student names from intentPayload (studentId or enrollmentId)
+  const studentIds = new Set<string>();
+  const enrollmentIds = new Set<string>();
+  for (const p of paymentRows) {
+    const payload = p.intentPayload as Record<string, unknown> | null;
+    if (payload && typeof payload.studentId === 'string') studentIds.add(payload.studentId);
+    if (payload && typeof payload.enrollmentId === 'string') enrollmentIds.add(payload.enrollmentId);
+  }
+
+  const enrollmentStudentMap = new Map<string, string>();
+  if (enrollmentIds.size > 0) {
+    const enrRows = await db
+      .select({ id: enrollments.id, studentId: enrollments.studentId })
+      .from(enrollments)
+      .where(inArray(enrollments.id, Array.from(enrollmentIds)));
+    for (const e of enrRows) {
+      enrollmentStudentMap.set(e.id, e.studentId);
+      studentIds.add(e.studentId);
+    }
+  }
+
+  const studentNameMap = new Map<string, string>();
+  if (studentIds.size > 0) {
+    const stuRows = await db
+      .select({ id: students.id, name: students.name })
+      .from(students)
+      .where(inArray(students.id, Array.from(studentIds)));
+    for (const s of stuRows) {
+      studentNameMap.set(s.id, s.name);
+    }
+  }
+
+  const enriched = paymentRows.map((p) => {
+    const payload = p.intentPayload as Record<string, unknown> | null;
+    const directStudentId = payload && typeof payload.studentId === 'string' ? payload.studentId : null;
+    const enrId = payload && typeof payload.enrollmentId === 'string' ? payload.enrollmentId : null;
+    const resolvedStudentId = directStudentId || (enrId ? enrollmentStudentMap.get(enrId) ?? null : null);
+    const studentName = resolvedStudentId ? studentNameMap.get(resolvedStudentId) ?? null : null;
+
+    return {
+      ...p,
+      studentName,
+      items: items.filter((i) => i.paymentId === p.id),
+    };
+  });
 
   return NextResponse.json({ payments: enriched });
 }

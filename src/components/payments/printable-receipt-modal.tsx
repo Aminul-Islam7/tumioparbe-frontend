@@ -1,13 +1,21 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { Download, Image as ImageIcon, Loader2, Printer, Share2, CheckCircle2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  Download,
+  Image as ImageIcon,
+  Loader2,
+  Printer,
+  Share2,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { useI18n } from '@/i18n/provider';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -18,6 +26,7 @@ export interface ReceiptPayment {
   payerName: string;
   payerPhone: string;
   payerEmail?: string | null;
+  studentName?: string | null;
   purpose: string;
   method: string;
   status: string;
@@ -33,6 +42,22 @@ export interface ReceiptPayment {
     labelBn: string;
     amount: string;
   }>;
+}
+
+/**
+ * Strip modern CSS color functions (oklch, lab, color-mix) in the cloned document
+ * so html2canvas v1.4 can rasterize Tailwind v4 pages without throwing parse errors.
+ */
+function sanitizeClonedStyles(clonedDoc: Document) {
+  const unsupportedFn = /\b(?:oklch|oklab|lab|lch|color-mix|color)\([^)]*\)/gi;
+  clonedDoc.querySelectorAll('style').forEach((styleEl) => {
+    if (styleEl.textContent && unsupportedFn.test(styleEl.textContent)) {
+      styleEl.textContent = styleEl.textContent.replace(unsupportedFn, '#e2e8f0');
+    }
+  });
+  clonedDoc.querySelectorAll('link[rel="stylesheet"]').forEach((link) => {
+    link.remove();
+  });
 }
 
 export function PrintableReceiptModal({
@@ -57,6 +82,11 @@ export function PrintableReceiptModal({
       scale: 2,
       backgroundColor: '#ffffff',
       useCORS: true,
+      allowTaint: false,
+      logging: false,
+      onclone: (clonedDoc) => {
+        sanitizeClonedStyles(clonedDoc);
+      },
     });
   };
 
@@ -104,22 +134,26 @@ export function PrintableReceiptModal({
     try {
       const summary = `Tumio Parbe Payment Receipt #${payment.receiptNumber} — ৳${payment.totalAmount} (${payment.status.toUpperCase()})`;
       if (navigator.share) {
-        const canvas = await renderCanvas();
-        const blob = await new Promise<Blob | null>((resolve) =>
-          canvas.toBlob((b) => resolve(b), 'image/png')
-        );
-        if (blob) {
-          const file = new File([blob], `Receipt-${payment.receiptNumber}.png`, {
-            type: 'image/png',
-          });
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({
-              title: `Receipt ${payment.receiptNumber}`,
-              text: summary,
-              files: [file],
+        try {
+          const canvas = await renderCanvas();
+          const blob = await new Promise<Blob | null>((resolve) =>
+            canvas.toBlob((b) => resolve(b), 'image/png')
+          );
+          if (blob) {
+            const file = new File([blob], `Receipt-${payment.receiptNumber}.png`, {
+              type: 'image/png',
             });
-            return;
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              await navigator.share({
+                title: `Receipt ${payment.receiptNumber}`,
+                text: summary,
+                files: [file],
+              });
+              return;
+            }
           }
+        } catch {
+          // Fall back to text share if image generation fails
         }
         await navigator.share({ title: `Receipt ${payment.receiptNumber}`, text: summary });
       } else {
@@ -133,106 +167,240 @@ export function PrintableReceiptModal({
     }
   };
 
+  const rows =
+    payment.items && payment.items.length > 0
+      ? payment.items
+      : [
+          {
+            id: 'total',
+            itemType: 'tuition_allowance',
+            label: payment.purpose.replace('_', ' '),
+            labelBn: payment.purpose.replace('_', ' '),
+            amount: payment.totalAmount,
+          },
+        ];
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
-            {t.dashboard.viewReceipt} — #{payment.receiptNumber}
+            {locale === 'bn' ? 'রিসিট' : 'Receipt'} — #{payment.receiptNumber}
           </DialogTitle>
         </DialogHeader>
 
-        {/* Printable Formal Receipt Canvas */}
+        {/* Printable Formal Receipt Canvas (pure inline hex colors so html2canvas never fails) */}
         <div
           ref={receiptRef}
-          className="rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-sm"
+          style={{
+            backgroundColor: '#ffffff',
+            color: '#0f172a',
+            border: '1px solid #e2e8f0',
+            borderRadius: '16px',
+            padding: '24px',
+            fontFamily: '"Anek Bangla", "Plus Jakarta Sans", system-ui, sans-serif',
+          }}
         >
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+          {/* Brand Header */}
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+              gap: '16px',
+              borderBottom: '1px solid #e2e8f0',
+              paddingBottom: '16px',
+            }}
+          >
             <div>
-              <div className="flex items-center gap-2">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-pink-500 text-xs font-extrabold text-white">
-                  TP
-                </span>
-                <span className="text-lg font-extrabold tracking-tight text-slate-900">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/logo.png"
+                  alt="Tumio Parbe"
+                  width={36}
+                  height={36}
+                  crossOrigin="anonymous"
+                  style={{ width: '36px', height: '36px', objectFit: 'contain' }}
+                />
+                <span
+                  style={{
+                    fontSize: '18px',
+                    fontWeight: 800,
+                    letterSpacing: '-0.02em',
+                    color: '#0f172a',
+                  }}
+                >
                   Tumio Parbe
                 </span>
               </div>
-              <p className="mt-1 text-xs text-slate-500">
+              <p style={{ marginTop: '4px', fontSize: '12px', color: '#64748b' }}>
                 Official Payment Receipt • WhatsApp: +880 1841-257770
               </p>
             </div>
-            <div className="text-right">
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                <CheckCircle2 className="h-3.5 w-3.5" />
+            <div style={{ textAlign: 'right' }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  borderRadius: '9999px',
+                  backgroundColor: '#d1fae5',
+                  color: '#065f46',
+                  padding: '2px 10px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                }}
+              >
+                <CheckCircle2 style={{ width: '13px', height: '13px' }} />
                 {payment.status.toUpperCase()}
               </span>
-              <p className="mt-1 font-mono text-xs font-semibold text-slate-700">
+              <p
+                style={{
+                  marginTop: '4px',
+                  fontFamily: 'monospace',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: '#334155',
+                }}
+              >
                 {payment.receiptNumber}
               </p>
-              <p className="text-[11px] text-slate-500">
+              <p style={{ fontSize: '11px', color: '#64748b' }}>
                 {new Date(payment.createdAt).toLocaleString()}
               </p>
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
-            <div className="rounded-xl bg-slate-50 p-3">
-              <p className="font-semibold uppercase tracking-wide text-slate-400">Billed To</p>
-              <p className="mt-1 text-sm font-bold text-slate-900">{payment.payerName}</p>
-              <p className="text-slate-600">{payment.payerPhone}</p>
-              {payment.payerEmail && <p className="text-slate-600">{payment.payerEmail}</p>}
-            </div>
-            <div className="rounded-xl bg-slate-50 p-3">
-              <p className="font-semibold uppercase tracking-wide text-slate-400">Payment Info</p>
-              <p className="mt-1 text-slate-700">
-                Method: <strong className="uppercase">{payment.method.replace('_', ' ')}</strong>
+          {/* Info Grid */}
+          <div
+            style={{
+              marginTop: '16px',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+              gap: '12px',
+              fontSize: '12px',
+            }}
+          >
+            <div
+              style={{
+                borderRadius: '12px',
+                backgroundColor: '#f8fafc',
+                padding: '12px',
+              }}
+            >
+              <p
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  letterSpacing: '0.05em',
+                  textTransform: 'uppercase',
+                  color: '#94a3b8',
+                }}
+              >
+                Billed To
               </p>
-              {payment.bkashTrxId && (
-                <p className="text-slate-700">
-                  bKash TrxID: <strong className="font-mono">{payment.bkashTrxId}</strong>
+              <p style={{ marginTop: '4px', fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>
+                {payment.payerName}
+              </p>
+              <p style={{ color: '#475569' }}>{payment.payerPhone}</p>
+              {payment.payerEmail && <p style={{ color: '#475569' }}>{payment.payerEmail}</p>}
+              {payment.studentName && (
+                <p style={{ marginTop: '6px', paddingTop: '6px', borderTop: '1px solid #e2e8f0', color: '#334155' }}>
+                  Student: <strong style={{ color: '#0f172a' }}>{payment.studentName}</strong>
                 </p>
               )}
-              <p className="text-slate-700">
-                Purpose: <strong className="capitalize">{payment.purpose.replace('_', ' ')}</strong>
+            </div>
+            <div
+              style={{
+                borderRadius: '12px',
+                backgroundColor: '#f8fafc',
+                padding: '12px',
+              }}
+            >
+              <p
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  letterSpacing: '0.05em',
+                  textTransform: 'uppercase',
+                  color: '#94a3b8',
+                }}
+              >
+                Payment Info
+              </p>
+              <p style={{ marginTop: '4px', color: '#334155' }}>
+                Method:{' '}
+                <strong style={{ textTransform: 'uppercase' }}>
+                  {payment.method.replace('_', ' ')}
+                </strong>
+              </p>
+              {payment.bkashTrxId && (
+                <p style={{ color: '#334155' }}>
+                  bKash TrxID: <strong style={{ fontFamily: 'monospace' }}>{payment.bkashTrxId}</strong>
+                </p>
+              )}
+              <p style={{ color: '#334155' }}>
+                Purpose:{' '}
+                <strong style={{ textTransform: 'capitalize' }}>
+                  {payment.purpose.replace('_', ' ')}
+                </strong>
               </p>
             </div>
           </div>
 
-          <div className="mt-5 overflow-hidden rounded-xl border border-slate-200">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-100 text-slate-600">
+          {/* Items Table */}
+          <div
+            style={{
+              marginTop: '20px',
+              overflow: 'hidden',
+              borderRadius: '12px',
+              border: '1px solid #e2e8f0',
+            }}
+          >
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12px' }}>
+              <thead style={{ backgroundColor: '#f1f5f9', color: '#475569' }}>
                 <tr>
-                  <th className="px-3 py-2 font-semibold">Description</th>
-                  <th className="px-3 py-2 text-right font-semibold">Amount (BDT)</th>
+                  <th style={{ padding: '8px 12px', fontWeight: 600 }}>Description</th>
+                  <th style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 600 }}>
+                    Amount (BDT)
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {(payment.items && payment.items.length > 0
-                  ? payment.items
-                  : [
-                      {
-                        id: 'total',
-                        itemType: 'tuition_allowance',
-                        label: payment.purpose.replace('_', ' '),
-                        labelBn: payment.purpose.replace('_', ' '),
-                        amount: payment.totalAmount,
-                      },
-                    ]
-                ).map((item) => (
-                  <tr key={item.id}>
-                    <td className="px-3 py-2.5 text-slate-800">
+              <tbody>
+                {rows.map((item) => (
+                  <tr key={item.id} style={{ borderTop: '1px solid #f1f5f9' }}>
+                    <td style={{ padding: '10px 12px', color: '#1e293b' }}>
                       {locale === 'bn' && item.labelBn ? item.labelBn : item.label}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-medium text-slate-900">
-                      ৳{Number(item.amount).toFixed(2)}
+                    <td
+                      style={{
+                        padding: '10px 12px',
+                        textAlign: 'right',
+                        fontFamily: 'monospace',
+                        fontWeight: 500,
+                        color: Number(item.amount) < 0 ? '#059669' : '#0f172a',
+                      }}
+                    >
+                      {Number(item.amount) < 0
+                        ? `-৳${Math.abs(Number(item.amount)).toFixed(2)}`
+                        : `৳${Number(item.amount).toFixed(2)}`}
                     </td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot className="bg-slate-50 font-bold text-slate-900">
-                <tr>
-                  <td className="px-3 py-2.5 text-sm">Total Paid</td>
-                  <td className="px-3 py-2.5 text-right font-mono text-sm">
+              <tfoot style={{ backgroundColor: '#f8fafc', fontWeight: 700, color: '#0f172a' }}>
+                <tr style={{ borderTop: '1px solid #e2e8f0' }}>
+                  <td style={{ padding: '10px 12px', fontSize: '14px' }}>Total Paid</td>
+                  <td
+                    style={{
+                      padding: '10px 12px',
+                      textAlign: 'right',
+                      fontFamily: 'monospace',
+                      fontSize: '14px',
+                    }}
+                  >
                     ৳{Number(payment.totalAmount).toFixed(2)}
                   </td>
                 </tr>
@@ -240,18 +408,24 @@ export function PrintableReceiptModal({
             </table>
           </div>
 
-          <p className="mt-4 text-center text-[11px] text-slate-400">
+          <p
+            style={{
+              marginTop: '16px',
+              textAlign: 'center',
+              fontSize: '11px',
+              color: '#94a3b8',
+            }}
+          >
             This is a computer-generated receipt from Tumio Parbe and requires no physical signature.
           </p>
         </div>
 
-        {/* Actions */}
-        <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+        <DialogFooter className="flex-row flex-wrap items-center justify-end gap-2">
           <Button variant="outline" size="sm" onClick={() => window.print()}>
             <Printer className="mr-1.5 h-4 w-4" />
             {t.common.print}
           </Button>
-          <Button variant="outline" size="sm" onClick={handleShare} disabled={busy !== null}>
+          <Button variant="outline" size="sm" onClick={() => void handleShare()} disabled={busy !== null}>
             {busy === 'share' ? (
               <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
             ) : (
@@ -259,7 +433,12 @@ export function PrintableReceiptModal({
             )}
             {t.dashboard.shareReceipt}
           </Button>
-          <Button variant="outline" size="sm" onClick={handleDownloadImage} disabled={busy !== null}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void handleDownloadImage()}
+            disabled={busy !== null}
+          >
             {busy === 'img' ? (
               <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
             ) : (
@@ -267,7 +446,7 @@ export function PrintableReceiptModal({
             )}
             {t.dashboard.downloadImage}
           </Button>
-          <Button size="sm" onClick={handleDownloadPdf} disabled={busy !== null}>
+          <Button size="sm" onClick={() => void handleDownloadPdf()} disabled={busy !== null}>
             {busy === 'pdf' ? (
               <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
             ) : (
@@ -275,7 +454,7 @@ export function PrintableReceiptModal({
             )}
             {t.dashboard.downloadPdf}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
