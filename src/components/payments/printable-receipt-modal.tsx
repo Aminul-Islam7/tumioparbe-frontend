@@ -43,9 +43,26 @@ export interface ReceiptPayment {
   }>;
 }
 
+const EXPORT_WIDTH = 620;
+
+function formatMethod(method: string): string {
+  const m = method.toLowerCase();
+  if (m === 'bkash') return 'bKash';
+  if (m === 'manual_bkash') return 'Manual bKash';
+  if (m === 'manual_cash') return 'Cash';
+  if (m === 'manual_bank') return 'Bank Transfer';
+  return method.replace(/_/g, ' ');
+}
+
+function formatPurpose(purpose: string): string {
+  return purpose
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 /**
  * Strip modern CSS color functions (oklch, lab, color-mix) in the cloned document
- * so html2canvas v1.4 can rasterize Tailwind v4 pages without throwing parse errors.
+ * so html2canvas v1.4 can rasterize cleanly while keeping Google Fonts intact.
  */
 function sanitizeClonedStyles(clonedDoc: Document) {
   const unsupportedFn = /\b(?:oklch|oklab|lab|lch|color-mix|color)\([^)]*\)/gi;
@@ -54,7 +71,6 @@ function sanitizeClonedStyles(clonedDoc: Document) {
       styleEl.textContent = styleEl.textContent.replace(unsupportedFn, '#e2e8f0');
     }
   });
-  // Only remove app/Tailwind stylesheets (keep Google Fonts so text kerning stays crisp)
   clonedDoc.querySelectorAll('link[rel="stylesheet"]').forEach((link) => {
     const href = link.getAttribute('href') || '';
     if (!href.includes('fonts.googleapis.com')) {
@@ -78,17 +94,51 @@ export function PrintableReceiptModal({
 
   if (!payment) return null;
 
+  const isCompleted = payment.status === 'completed';
+  const statusLabel =
+    payment.status.charAt(0).toUpperCase() + payment.status.slice(1).toLowerCase();
+  const subtotalNum = Number(payment.subtotalAmount || payment.totalAmount || 0);
+  const discountNum = Number(payment.discountAmount || 0);
+  const totalNum = Number(payment.totalAmount || 0);
+
+  const rows =
+    payment.items && payment.items.length > 0
+      ? payment.items
+      : [
+          {
+            id: 'total',
+            itemType: 'tuition_allowance',
+            label: formatPurpose(payment.purpose),
+            labelBn: formatPurpose(payment.purpose),
+            amount: payment.totalAmount,
+          },
+        ];
+
   const renderCanvas = async () => {
     const html2canvas = (await import('html2canvas')).default;
     if (!receiptRef.current) throw new Error('Receipt not mounted');
+
     return html2canvas(receiptRef.current, {
-      scale: 2,
+      scale: 2.5,
+      width: EXPORT_WIDTH,
+      windowWidth: EXPORT_WIDTH,
       backgroundColor: '#ffffff',
       useCORS: true,
       allowTaint: false,
       logging: false,
-      onclone: (clonedDoc) => {
+      onclone: (clonedDoc, clonedEl) => {
         sanitizeClonedStyles(clonedDoc);
+        // Lock the cloned receipt into a crisp formal portrait sheet
+        clonedEl.style.width = `${EXPORT_WIDTH}px`;
+        clonedEl.style.maxWidth = `${EXPORT_WIDTH}px`;
+        clonedEl.style.minHeight = '820px';
+        clonedEl.style.margin = '0';
+        clonedEl.style.borderRadius = '0';
+        clonedEl.style.border = 'none';
+        clonedEl.style.boxShadow = 'none';
+        clonedEl.style.backgroundColor = '#ffffff';
+        clonedEl.style.display = 'flex';
+        clonedEl.style.flexDirection = 'column';
       },
     });
   };
@@ -104,11 +154,21 @@ export function PrintableReceiptModal({
         unit: 'mm',
         format: 'a4',
       });
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const margin = 14;
-      const usableW = pdfWidth - margin * 2;
-      const usableH = (canvas.height * usableW) / canvas.width;
-      pdf.addImage(imgData, 'PNG', margin, 14, usableW, usableH);
+      const pageW = pdf.internal.pageSize.getWidth(); // 210mm
+      const pageH = pdf.internal.pageSize.getHeight(); // 297mm
+      const margin = 10;
+      const maxW = pageW - margin * 2;
+      const maxH = pageH - margin * 2;
+
+      let renderW = maxW;
+      let renderH = (canvas.height * renderW) / canvas.width;
+      if (renderH > maxH) {
+        renderH = maxH;
+        renderW = (canvas.width * renderH) / canvas.height;
+      }
+
+      const offsetX = (pageW - renderW) / 2;
+      pdf.addImage(imgData, 'PNG', offsetX, margin, renderW, renderH);
       pdf.save(`TumioParbe-Receipt-${payment.receiptNumber}.pdf`);
     } catch {
       toast.error(t.common.errorGeneric);
@@ -135,7 +195,7 @@ export function PrintableReceiptModal({
   const handleShare = async () => {
     setBusy('share');
     try {
-      const summary = `Tumio Parbe Payment Receipt #${payment.receiptNumber} — ৳${payment.totalAmount} (${payment.status.toUpperCase()})`;
+      const summary = `Tumio Parbe Payment Receipt #${payment.receiptNumber} — ৳${totalNum.toLocaleString()} (${statusLabel})`;
       if (navigator.share) {
         try {
           const canvas = await renderCanvas();
@@ -170,18 +230,15 @@ export function PrintableReceiptModal({
     }
   };
 
-  const rows =
-    payment.items && payment.items.length > 0
-      ? payment.items
-      : [
-          {
-            id: 'total',
-            itemType: 'tuition_allowance',
-            label: payment.purpose.replace('_', ' '),
-            labelBn: payment.purpose.replace('_', ' '),
-            amount: payment.totalAmount,
-          },
-        ];
+  const issuedDate = new Date(payment.createdAt).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+  const issuedTime = new Date(payment.createdAt).toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -192,247 +249,437 @@ export function PrintableReceiptModal({
           </DialogTitle>
         </DialogHeader>
 
-        {/* Printable Formal Receipt Canvas (pure inline hex colors so html2canvas never fails) */}
+        {/* Formal Official Receipt Sheet (portrait export, pure inline safe colors) */}
         <div
           ref={receiptRef}
           style={{
+            boxSizing: 'border-box',
             backgroundColor: '#ffffff',
             color: '#0f172a',
             border: '1px solid #e2e8f0',
             borderRadius: '16px',
-            padding: '24px',
-            fontFamily: '"Anek Bangla", "Plus Jakarta Sans", system-ui, sans-serif',
+            overflow: 'hidden',
+            fontFamily: '"Plus Jakarta Sans", "Anek Bangla", system-ui, -apple-system, sans-serif',
+            display: 'flex',
+            flexDirection: 'column',
           }}
         >
-          {/* Brand Header (table layout for pixel-perfect html2canvas vertical alignment) */}
-          <table
+          {/* Top Formal Accent Strip */}
+          <div
             style={{
+              height: '6px',
               width: '100%',
-              borderCollapse: 'collapse',
-              borderBottom: '1px solid #e2e8f0',
-              marginBottom: '16px',
+              background: 'linear-gradient(90deg, #C81E2B 0%, #E6327C 55%, #0EA5E9 100%)',
             }}
-          >
-            <tbody>
-              <tr>
-                <td style={{ verticalAlign: 'top', paddingBottom: '16px' }}>
-                  <table style={{ borderCollapse: 'collapse' }}>
-                    <tbody>
-                      <tr>
-                        <td style={{ verticalAlign: 'middle', paddingRight: '10px' }}>
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src="/logo.png"
-                            alt="Tumio Parbe"
-                            width={38}
-                            height={38}
-                            crossOrigin="anonymous"
-                            style={{ display: 'block', width: '38px', height: '38px', objectFit: 'contain' }}
-                          />
-                        </td>
-                        <td style={{ verticalAlign: 'middle' }}>
-                          <span
-                            style={{
-                              fontSize: '19px',
-                              fontWeight: 800,
-                              lineHeight: '1.2',
-                              letterSpacing: '-0.02em',
-                              color: '#0f172a',
-                            }}
-                          >
-                            Tumio Parbe
-                          </span>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                  <p style={{ margin: '6px 0 0 0', fontSize: '12px', lineHeight: '1.4', color: '#64748b' }}>
-                    Official Payment Receipt • WhatsApp: +880 1841-257770
-                  </p>
-                </td>
-                <td style={{ verticalAlign: 'top', textAlign: 'right', paddingBottom: '16px' }}>
+          />
+
+          <div style={{ padding: '28px 28px 24px 28px', display: 'flex', flexDirection: 'column', flex: 1 }}>
+            {/* Letterhead */}
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: '16px',
+                borderBottom: '1px solid #e2e8f0',
+                paddingBottom: '20px',
+              }}
+            >
+              {/* Brand Block */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/logo.png"
+                  alt="Tumio Parbe"
+                  width={46}
+                  height={46}
+                  crossOrigin="anonymous"
+                  style={{
+                    display: 'block',
+                    width: '46px',
+                    height: '46px',
+                    objectFit: 'contain',
+                    flexShrink: 0,
+                  }}
+                />
+                <div style={{ minWidth: 0 }}>
+                  <div
+                    style={{
+                      fontSize: '20px',
+                      fontWeight: 800,
+                      lineHeight: '1.15',
+                      letterSpacing: '-0.02em',
+                      color: '#0f172a',
+                    }}
+                  >
+                    Tumio Parbe
+                  </div>
+                  <div
+                    style={{
+                      marginTop: '2px',
+                      fontSize: '11px',
+                      fontWeight: 500,
+                      lineHeight: '1.3',
+                      color: '#64748b',
+                    }}
+                  >
+                    Kids &amp; Teens Performing Arts Platform
+                  </div>
+                </div>
+              </div>
+
+              {/* Official Receipt Label & Status */}
+              <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                <div
+                  style={{
+                    fontSize: '10px',
+                    fontWeight: 800,
+                    letterSpacing: '0.1em',
+                    textTransform: 'uppercase',
+                    color: '#94a3b8',
+                  }}
+                >
+                  Official Receipt
+                </div>
+                <div
+                  style={{
+                    marginTop: '3px',
+                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    color: '#0f172a',
+                  }}
+                >
+                  #{payment.receiptNumber}
+                </div>
+                <div style={{ marginTop: '6px' }}>
                   <span
                     style={{
                       display: 'inline-block',
                       borderRadius: '9999px',
-                      backgroundColor: '#d1fae5',
-                      color: '#065f46',
-                      padding: '5px 12px',
+                      backgroundColor: isCompleted ? '#dcfce7' : '#fef3c7',
+                      color: isCompleted ? '#166534' : '#92400e',
+                      padding: '4px 12px',
                       fontSize: '11px',
                       fontWeight: 700,
-                      lineHeight: '1.1',
-                      verticalAlign: 'middle',
+                      lineHeight: '1',
                     }}
                   >
-                    {payment.status.charAt(0).toUpperCase() + payment.status.slice(1)}
+                    {statusLabel}
                   </span>
-                  <p
-                    style={{
-                      margin: '6px 0 2px 0',
-                      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      lineHeight: '1.3',
-                      color: '#334155',
-                    }}
-                  >
-                    {payment.receiptNumber}
-                  </p>
-                  <p style={{ margin: 0, fontSize: '11px', lineHeight: '1.3', color: '#64748b' }}>
-                    {new Date(payment.createdAt).toLocaleString()}
-                  </p>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                </div>
+              </div>
+            </div>
 
-          {/* Info Grid */}
-          <div
-            style={{
-              marginTop: '16px',
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-              gap: '12px',
-              fontSize: '12px',
-            }}
-          >
+            {/* Metadata Strip: Date / Method / Purpose */}
             <div
               style={{
-                borderRadius: '12px',
-                backgroundColor: '#f8fafc',
-                padding: '12px',
+                display: 'flex',
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                gap: '12px',
+                borderBottom: '1px solid #f1f5f9',
+                padding: '14px 0',
+                fontSize: '11px',
               }}
             >
-              <p
-                style={{
-                  fontSize: '10px',
-                  fontWeight: 700,
-                  letterSpacing: '0.05em',
-                  textTransform: 'uppercase',
-                  color: '#94a3b8',
-                }}
-              >
-                Billed To
-              </p>
-              <p style={{ marginTop: '4px', fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>
-                {payment.payerName}
-              </p>
-              <p style={{ color: '#475569' }}>{payment.payerPhone}</p>
-              {payment.payerEmail && <p style={{ color: '#475569' }}>{payment.payerEmail}</p>}
-              {payment.studentName && (
-                <p style={{ marginTop: '6px', paddingTop: '6px', borderTop: '1px solid #e2e8f0', color: '#334155' }}>
-                  Student: <strong style={{ color: '#0f172a' }}>{payment.studentName}</strong>
-                </p>
-              )}
+              <div>
+                <div style={{ color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '9px' }}>
+                  Date Issued
+                </div>
+                <div style={{ marginTop: '2px', fontWeight: 600, color: '#1e293b' }}>
+                  {issuedDate} • {issuedTime}
+                </div>
+              </div>
+              <div>
+                <div style={{ color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '9px' }}>
+                  Payment Method
+                </div>
+                <div style={{ marginTop: '2px', fontWeight: 600, color: '#1e293b' }}>
+                  {formatMethod(payment.method)}
+                </div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '9px' }}>
+                  Purpose
+                </div>
+                <div style={{ marginTop: '2px', fontWeight: 600, color: '#1e293b' }}>
+                  {formatPurpose(payment.purpose)}
+                </div>
+              </div>
             </div>
+
+            {/* Billed To & Payment Reference Boxes */}
             <div
               style={{
-                borderRadius: '12px',
-                backgroundColor: '#f8fafc',
-                padding: '12px',
+                display: 'flex',
+                flexDirection: 'row',
+                gap: '14px',
+                marginTop: '18px',
+                fontSize: '12px',
               }}
             >
-              <p
+              <div
                 style={{
-                  fontSize: '10px',
-                  fontWeight: 700,
-                  letterSpacing: '0.05em',
-                  textTransform: 'uppercase',
-                  color: '#94a3b8',
+                  flex: 1,
+                  backgroundColor: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '12px',
+                  padding: '14px',
                 }}
               >
-                Payment Info
-              </p>
-              <p style={{ marginTop: '4px', color: '#334155' }}>
-                Method:{' '}
-                <strong style={{ textTransform: 'uppercase' }}>
-                  {payment.method.replace('_', ' ')}
-                </strong>
-              </p>
-              {payment.bkashTrxId && (
-                <p style={{ color: '#334155' }}>
-                  bKash TrxID: <strong style={{ fontFamily: 'monospace' }}>{payment.bkashTrxId}</strong>
-                </p>
-              )}
-              <p style={{ color: '#334155' }}>
-                Purpose:{' '}
-                <strong style={{ textTransform: 'capitalize' }}>
-                  {payment.purpose.replace('_', ' ')}
-                </strong>
-              </p>
-            </div>
-          </div>
+                <div
+                  style={{
+                    fontSize: '9px',
+                    fontWeight: 800,
+                    letterSpacing: '0.08em',
+                    textTransform: 'uppercase',
+                    color: '#94a3b8',
+                  }}
+                >
+                  Billed To
+                </div>
+                <div style={{ marginTop: '6px', fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>
+                  {payment.payerName}
+                </div>
+                <div style={{ marginTop: '2px', color: '#475569' }}>{payment.payerPhone}</div>
+                {payment.payerEmail && (
+                  <div style={{ marginTop: '1px', color: '#475569', wordBreak: 'break-all' }}>
+                    {payment.payerEmail}
+                  </div>
+                )}
+              </div>
 
-          {/* Items Table */}
-          <div
-            style={{
-              marginTop: '20px',
-              overflow: 'hidden',
-              borderRadius: '12px',
-              border: '1px solid #e2e8f0',
-            }}
-          >
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12px', lineHeight: '1.4' }}>
-              <thead style={{ backgroundColor: '#f1f5f9', color: '#475569' }}>
-                <tr>
-                  <th style={{ padding: '10px 14px', fontWeight: 700, verticalAlign: 'middle' }}>Description</th>
-                  <th style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 700, verticalAlign: 'middle' }}>
-                    Amount (BDT)
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((item) => (
-                  <tr key={item.id} style={{ borderTop: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '11px 14px', color: '#1e293b', verticalAlign: 'middle' }}>
-                      {locale === 'bn' && item.labelBn ? item.labelBn : item.label}
-                    </td>
-                    <td
+              <div
+                style={{
+                  flex: 1,
+                  backgroundColor: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '12px',
+                  padding: '14px',
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: '9px',
+                    fontWeight: 800,
+                    letterSpacing: '0.08em',
+                    textTransform: 'uppercase',
+                    color: '#94a3b8',
+                  }}
+                >
+                  Enrollment &amp; Reference
+                </div>
+                {payment.studentName ? (
+                  <div style={{ marginTop: '6px', color: '#334155' }}>
+                    <span style={{ color: '#64748b' }}>Student: </span>
+                    <strong style={{ color: '#0f172a', fontSize: '13px' }}>
+                      {payment.studentName}
+                    </strong>
+                  </div>
+                ) : (
+                  <div style={{ marginTop: '6px', color: '#64748b' }}>
+                    Purpose: <strong style={{ color: '#0f172a' }}>{formatPurpose(payment.purpose)}</strong>
+                  </div>
+                )}
+                {payment.bkashTrxId && (
+                  <div style={{ marginTop: '4px', color: '#334155' }}>
+                    <span style={{ color: '#64748b' }}>TrxID: </span>
+                    <strong style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', color: '#0f172a' }}>
+                      {payment.bkashTrxId}
+                    </strong>
+                  </div>
+                )}
+                <div style={{ marginTop: '4px', color: '#334155' }}>
+                  <span style={{ color: '#64748b' }}>Currency: </span>
+                  <strong style={{ color: '#0f172a' }}>BDT (৳)</strong>
+                </div>
+              </div>
+            </div>
+
+            {/* Line Items Table */}
+            <div
+              style={{
+                marginTop: '20px',
+                border: '1px solid #e2e8f0',
+                borderRadius: '12px',
+                overflow: 'hidden',
+              }}
+            >
+              <table
+                style={{
+                  width: '100%',
+                  borderCollapse: 'collapse',
+                  margin: 0,
+                  fontSize: '12px',
+                  lineHeight: '1.45',
+                }}
+              >
+                <thead>
+                  <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '1px solid #e2e8f0' }}>
+                    <th
                       style={{
-                        padding: '11px 14px',
-                        textAlign: 'right',
-                        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                        fontWeight: 600,
+                        padding: '10px 14px',
+                        textAlign: 'left',
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        letterSpacing: '0.06em',
+                        textTransform: 'uppercase',
+                        color: '#475569',
                         verticalAlign: 'middle',
-                        color: Number(item.amount) < 0 ? '#059669' : '#0f172a',
                       }}
                     >
-                      {Number(item.amount) < 0
-                        ? `-৳${Math.abs(Number(item.amount)).toFixed(2)}`
-                        : `৳${Number(item.amount).toFixed(2)}`}
-                    </td>
+                      Description
+                    </th>
+                    <th
+                      style={{
+                        padding: '10px 14px',
+                        textAlign: 'right',
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        letterSpacing: '0.06em',
+                        textTransform: 'uppercase',
+                        color: '#475569',
+                        verticalAlign: 'middle',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      Amount (BDT)
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-              <tfoot style={{ backgroundColor: '#f8fafc', fontWeight: 700, color: '#0f172a' }}>
-                <tr style={{ borderTop: '1px solid #e2e8f0' }}>
-                  <td style={{ padding: '12px 14px', fontSize: '14px', verticalAlign: 'middle' }}>Total Paid</td>
-                  <td
+                </thead>
+                <tbody>
+                  {rows.map((item, idx) => {
+                    const amt = Number(item.amount);
+                    const isDiscount = amt < 0;
+                    return (
+                      <tr
+                        key={item.id}
+                        style={{
+                          borderTop: idx > 0 ? '1px solid #f1f5f9' : 'none',
+                          backgroundColor: '#ffffff',
+                        }}
+                      >
+                        <td
+                          style={{
+                            padding: '12px 14px',
+                            color: isDiscount ? '#047857' : '#1e293b',
+                            fontWeight: isDiscount ? 600 : 500,
+                            verticalAlign: 'middle',
+                          }}
+                        >
+                          {locale === 'bn' && item.labelBn ? item.labelBn : item.label}
+                        </td>
+                        <td
+                          style={{
+                            padding: '12px 14px',
+                            textAlign: 'right',
+                            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                            fontWeight: 600,
+                            color: isDiscount ? '#047857' : '#0f172a',
+                            verticalAlign: 'middle',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {isDiscount
+                            ? `-৳${Math.abs(amt).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                            : `৳${amt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Totals Summary Box */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '16px' }}>
+              <div style={{ width: '250px', fontSize: '12px' }}>
+                {discountNum > 0 && (
+                  <>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        padding: '4px 0',
+                        color: '#64748b',
+                      }}
+                    >
+                      <span>Subtotal</span>
+                      <span style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontWeight: 600 }}>
+                        ৳{subtotalNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        padding: '4px 0',
+                        color: '#047857',
+                      }}
+                    >
+                      <span>Discount</span>
+                      <span style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontWeight: 600 }}>
+                        -৳{discountNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  </>
+                )}
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginTop: '8px',
+                    padding: '11px 14px',
+                    borderRadius: '10px',
+                    backgroundColor: '#0f172a',
+                    color: '#ffffff',
+                  }}
+                >
+                  <span style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.02em' }}>
+                    Total Paid
+                  </span>
+                  <span
                     style={{
-                      padding: '12px 14px',
-                      textAlign: 'right',
                       fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                      fontSize: '14px',
-                      verticalAlign: 'middle',
+                      fontSize: '15px',
+                      fontWeight: 800,
                     }}
                   >
-                    ৳{Number(payment.totalAmount).toFixed(2)}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+                    ৳{totalNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+            </div>
 
-          <p
-            style={{
-              marginTop: '16px',
-              textAlign: 'center',
-              fontSize: '11px',
-              color: '#94a3b8',
-            }}
-          >
-            This is a computer-generated receipt from Tumio Parbe and requires no physical signature.
-          </p>
+            {/* Official Footer */}
+            <div
+              style={{
+                marginTop: 'auto',
+                paddingTop: '28px',
+              }}
+            >
+              <div
+                style={{
+                  borderTop: '1px solid #e2e8f0',
+                  paddingTop: '16px',
+                  textAlign: 'center',
+                }}
+              >
+                <div style={{ fontSize: '12px', fontWeight: 700, color: '#0f172a' }}>
+                  Thank you for learning with Tumio Parbe!
+                </div>
+                <div style={{ marginTop: '4px', fontSize: '11px', color: '#64748b' }}>
+                  Support WhatsApp: +880 1841-257770 • tumioparbe.com
+                </div>
+                <div style={{ marginTop: '8px', fontSize: '10px', color: '#94a3b8' }}>
+                  This is a computer-generated official payment receipt and requires no physical signature.
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <DialogFooter className="flex-row flex-wrap items-center justify-end gap-2">
