@@ -279,8 +279,11 @@ export default function StudentsPage() {
                 {errors.name && <p className="text-xs text-red-600">{errors.name.message}</p>}
               </div>
               <div className="space-y-1">
-                <Label>Date of Birth</Label>
-                <Input type="date" {...register('dateOfBirth')} />
+                <Label>Date of Birth *</Label>
+                <Input type="date" required {...register('dateOfBirth')} />
+                {errors.dateOfBirth && (
+                  <p className="text-xs text-red-600">{errors.dateOfBirth.message}</p>
+                )}
               </div>
               <div className="space-y-1">
                 <Label>Father&apos;s Name</Label>

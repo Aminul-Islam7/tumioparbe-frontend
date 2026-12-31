@@ -568,9 +568,10 @@ export default function AdminUserDetailPage() {
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <Label>Date of Birth</Label>
+                <Label>Date of Birth *</Label>
                 <Input
                   type="date"
+                  required
                   value={childForm.dateOfBirth}
                   onChange={(e) => setChildForm({ ...childForm, dateOfBirth: e.target.value })}
                 />

@@ -2,7 +2,11 @@ import { z } from 'zod';
 
 export const studentSchema = z.object({
   name: z.string().trim().min(2, 'Student name is required.').max(100),
-  dateOfBirth: z.string().optional().or(z.literal('')),
+  dateOfBirth: z
+    .string()
+    .trim()
+    .min(1, 'Date of birth is required.')
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date of birth.'),
   school: z.string().trim().max(150).optional().or(z.literal('')),
   currentClass: z.string().trim().max(50).optional().or(z.literal('')),
   fatherName: z.string().trim().max(100).optional().or(z.literal('')),
