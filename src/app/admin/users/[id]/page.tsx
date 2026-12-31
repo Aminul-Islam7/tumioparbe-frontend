@@ -93,6 +93,7 @@ export default function AdminUserDetailPage() {
   const [assignBatchId, setAssignBatchId] = useState('');
   const [saveFeedback, setSaveFeedback] = useState<FeedbackState | null>(null);
   const [pwFeedback, setPwFeedback] = useState<FeedbackState | null>(null);
+  const [phoneConfirmOpen, setPhoneConfirmOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -126,8 +127,7 @@ export default function AdminUserDetailPage() {
     void load();
   }, [load]);
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const executeSave = async () => {
     setSaveFeedback(null);
     setSaving(true);
     try {
@@ -150,10 +150,22 @@ export default function AdminUserDetailPage() {
         return;
       }
       setSaveFeedback({ type: 'success', message: 'User details saved.' });
+      setPhoneConfirmOpen(false);
       void load();
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const prevPhone = (data?.user.phone ?? '').trim();
+    const nextPhone = form.phone.trim();
+    if (prevPhone && nextPhone && prevPhone !== nextPhone) {
+      setPhoneConfirmOpen(true);
+      return;
+    }
+    await executeSave();
   };
 
   const handleChangePassword = async () => {
@@ -587,6 +599,50 @@ export default function AdminUserDetailPage() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={phoneConfirmOpen} onOpenChange={setPhoneConfirmOpen}>
+        <DialogContent className="sm:max-w-md rounded-3xl">
+          <DialogHeader>
+            <DialogTitle>Confirm Phone Number Change</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm text-[var(--tp-ink-muted)]">
+            <p>
+              Changing this user&apos;s login phone number is a critical security action. SMS
+              alerts will be sent to both the old and new numbers.
+            </p>
+            <div className="rounded-2xl bg-[var(--tp-surface-subtle)] p-3.5 text-xs space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold">Current Phone:</span>
+                <span className="font-mono font-bold text-[var(--tp-ink)]">{data?.user.phone}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold">New Phone:</span>
+                <span className="font-mono font-bold text-red-600 dark:text-red-400">
+                  {form.phone.trim()}
+                </span>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={() => setPhoneConfirmOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={saving}
+              onClick={() => void executeSave()}
+            >
+              {saving ? 'Updating...' : 'Confirm Change'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
