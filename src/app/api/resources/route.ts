@@ -216,34 +216,38 @@ export async function DELETE(req: Request) {
   const guard = await requireTeacher();
   if (!guard.ok) return guard.response;
 
-  const url = new URL(req.url);
-  const id = url.searchParams.get('id');
-  if (!id) return apiError('Resource ID required.', 400);
+  try {
+    const url = new URL(req.url);
+    const id = url.searchParams.get('id');
+    if (!id) return apiError('Resource ID required.', 400);
 
-  const [existing] = await db
-    .select({ id: resources.id, courseId: resources.courseId, createdByUserId: resources.createdByUserId })
-    .from(resources)
-    .where(eq(resources.id, id))
-    .limit(1);
+    const [existing] = await db
+      .select({ id: resources.id, courseId: resources.courseId, createdByUserId: resources.createdByUserId })
+      .from(resources)
+      .where(eq(resources.id, id))
+      .limit(1);
 
-  if (!existing) return apiError('Resource not found.', 404);
+    if (!existing) return apiError('Resource not found.', 404);
 
-  if (guard.session.user.role !== 'admin') {
-    const allowedCourseIds = await getTeacherCourseIds(guard.session.user.id);
-    if (!allowedCourseIds.includes(existing.courseId)) {
-      return apiError('You do not have permission to delete this resource.', 403);
+    if (guard.session.user.role !== 'admin') {
+      const allowedCourseIds = await getTeacherCourseIds(guard.session.user.id);
+      if (!allowedCourseIds.includes(existing.courseId)) {
+        return apiError('You do not have permission to delete this resource.', 403);
+      }
     }
+
+    const atts = await db
+      .select({ r2Key: resourceAttachments.r2Key })
+      .from(resourceAttachments)
+      .where(eq(resourceAttachments.resourceId, id));
+
+    for (const a of atts) {
+      if (a.r2Key) await deleteR2Object(a.r2Key).catch(() => {});
+    }
+
+    await db.delete(resources).where(eq(resources.id, id));
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    return handleRouteError(err, 'Could not delete resource.');
   }
-
-  const atts = await db
-    .select({ r2Key: resourceAttachments.r2Key })
-    .from(resourceAttachments)
-    .where(eq(resourceAttachments.resourceId, id));
-
-  for (const a of atts) {
-    if (a.r2Key) await deleteR2Object(a.r2Key).catch(() => {});
-  }
-
-  await db.delete(resources).where(eq(resources.id, id));
-  return NextResponse.json({ success: true });
 }

@@ -31,6 +31,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface StudentRow {
   id: string;
@@ -49,6 +50,9 @@ export default function StudentsPage() {
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<StudentRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<StudentRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [formFeedback, setFormFeedback] = useState<FeedbackState | null>(null);
 
   const {
@@ -133,14 +137,25 @@ export default function StudentsPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    const res = await fetch(`/api/students/${id}`, { method: 'DELETE' });
-    if (!res.ok) {
-      toast.error(t.common.errorGeneric);
-      return;
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch(`/api/students/${deleteTarget.id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDeleteError(data.error || t.common.errorGeneric);
+        return;
+      }
+      toast.success('Student removed.');
+      setDeleteTarget(null);
+      void loadStudents();
+    } catch {
+      setDeleteError(t.common.networkError);
+    } finally {
+      setDeleting(false);
     }
-    toast.success('Student removed.');
-    void loadStudents();
   };
 
   if (loading) {
@@ -176,7 +191,10 @@ export default function StudentsPage() {
             ) : (
               <button
                 type="button"
-                onClick={() => handleDelete(s.id)}
+                onClick={() => {
+                  setDeleteError(null);
+                  setDeleteTarget(s);
+                }}
                 className="rounded-lg p-1.5 text-[var(--tp-ink-muted)] hover:bg-red-500/10 hover:text-red-600"
                 aria-label="Delete student"
               >
@@ -318,6 +336,27 @@ export default function StudentsPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteTarget(null);
+            setDeleteError(null);
+          }
+        }}
+        title="Delete Student Profile"
+        description={
+          <>
+            Permanently remove <strong>{deleteTarget?.name}</strong>? Profiles with course
+            enrollment history cannot be deleted.
+          </>
+        }
+        confirmLabel="Delete Student"
+        loading={deleting}
+        error={deleteError}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
 
 interface CouponRow {
@@ -59,6 +60,9 @@ export default function AdminCouponsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CouponRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [formFeedback, setFormFeedback] = useState<FeedbackState | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
 
@@ -172,10 +176,22 @@ export default function AdminCouponsPage() {
     setTogglingId(null);
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete this coupon?')) return;
-    await fetch(`/api/coupons?id=${id}`, { method: 'DELETE' });
-    void load();
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch(`/api/coupons?id=${deleteTarget.id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setDeleteError(d.error || 'Could not delete coupon.');
+        return;
+      }
+      setDeleteTarget(null);
+      void load();
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -227,7 +243,10 @@ export default function AdminCouponsPage() {
                 <Button
                   size="icon"
                   variant="ghost"
-                  onClick={() => void handleDelete(c.id)}
+                  onClick={() => {
+                    setDeleteError(null);
+                    setDeleteTarget(c);
+                  }}
                   aria-label="Delete coupon"
                 >
                   <Trash2 className="h-4 w-4 text-red-500" />
@@ -428,6 +447,27 @@ export default function AdminCouponsPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteTarget(null);
+            setDeleteError(null);
+          }
+        }}
+        title="Delete Coupon"
+        description={
+          <>
+            Permanently delete coupon <strong>{deleteTarget?.code}</strong>? Past payment receipts
+            will keep their recorded discount, but users won&apos;t be able to apply it again.
+          </>
+        }
+        confirmLabel="Delete Coupon"
+        loading={deleting}
+        error={deleteError}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { students } from '@/db/schema';
+import { enrollments, students } from '@/db/schema';
 import { requireUser } from '@/lib/auth/rbac';
 import { studentSchema } from '@/lib/validators/academy';
 import { apiError, handleRouteError } from '@/lib/api/errors';
@@ -52,13 +52,44 @@ export async function DELETE(
   const guard = await requireUser();
   if (!guard.ok) return guard.response;
 
-  const { id } = await context.params;
-  const whereClause =
-    guard.session.user.role === 'admin'
-      ? eq(students.id, id)
-      : and(eq(students.id, id), eq(students.parentId, guard.session.user.id));
+  try {
+    const { id } = await context.params;
+    const whereClause =
+      guard.session.user.role === 'admin'
+        ? eq(students.id, id)
+        : and(eq(students.id, id), eq(students.parentId, guard.session.user.id));
 
-  const deleted = await db.delete(students).where(whereClause).returning({ id: students.id });
-  if (deleted.length === 0) return apiError('Student not found.', 404);
-  return NextResponse.json({ success: true });
+    const [existing] = await db
+      .select({ id: students.id, name: students.name, isSelf: students.isSelf })
+      .from(students)
+      .where(whereClause)
+      .limit(1);
+
+    if (!existing) return apiError('Student not found.', 404);
+
+    if (existing.isSelf) {
+      return apiError(
+        'Cannot delete your own primary learner profile.',
+        409
+      );
+    }
+
+    const [enrollCountRow] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(enrollments)
+      .where(eq(enrollments.studentId, id));
+
+    const enrollCount = enrollCountRow?.count ?? 0;
+    if (enrollCount > 0) {
+      return apiError(
+        `Cannot delete "${existing.name}" because they have ${enrollCount} enrollment record${enrollCount === 1 ? '' : 's'}. Contact support if you need to archive this profile.`,
+        409
+      );
+    }
+
+    await db.delete(students).where(whereClause);
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    return handleRouteError(err, 'Could not delete student.');
+  }
 }

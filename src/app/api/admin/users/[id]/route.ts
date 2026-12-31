@@ -148,6 +148,15 @@ export async function PATCH(
     const [existing] = await db.select().from(users).where(eq(users.id, id)).limit(1);
     if (!existing) return apiError('User not found.', 404);
 
+    if (id === guard.session.user.id) {
+      if (data.role !== undefined && data.role !== 'admin') {
+        return apiError('You cannot remove your own admin role.', 409);
+      }
+      if (data.isActive === false) {
+        return apiError('You cannot deactivate your own account.', 409);
+      }
+    }
+
     const [sys] = await db.select().from(systemSettings).limit(1);
     const supportPhone = sys?.supportPhoneRaw || '01841257770';
     const supportWhatsapp = sys?.supportWhatsapp || '+880 1841-257770';

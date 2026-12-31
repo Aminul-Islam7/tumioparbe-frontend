@@ -26,6 +26,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface BatchRow {
   id: string;
@@ -71,6 +72,9 @@ export default function AdminCoursesPage() {
     isActive: true,
   });
   const [savingCourse, setSavingCourse] = useState(false);
+  const [deleteCourseTarget, setDeleteCourseTarget] = useState<CourseRow | null>(null);
+  const [deletingCourse, setDeletingCourse] = useState(false);
+  const [deleteCourseError, setDeleteCourseError] = useState<string | null>(null);
   const [courseFeedback, setCourseFeedback] = useState<FeedbackState | null>(null);
   const [batchFeedback, setBatchFeedback] = useState<FeedbackState | null>(null);
 
@@ -168,14 +172,22 @@ export default function AdminCoursesPage() {
     }
   };
 
-  const deleteCourse = async (id: string) => {
-    if (!confirm('Delete this course and all its batches?')) return;
-    const res = await fetch(`/api/courses/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      toast.success('Course deleted.');
-      void load();
-    } else {
-      toast.error('Cannot delete course (check active enrollments).');
+  const confirmDeleteCourse = async () => {
+    if (!deleteCourseTarget) return;
+    setDeletingCourse(true);
+    setDeleteCourseError(null);
+    try {
+      const res = await fetch(`/api/courses/${deleteCourseTarget.id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        toast.success('Course deleted.');
+        setDeleteCourseTarget(null);
+        void load();
+      } else {
+        setDeleteCourseError(data.error || 'Cannot delete course.');
+      }
+    } finally {
+      setDeletingCourse(false);
     }
   };
 
@@ -254,7 +266,15 @@ export default function AdminCoursesPage() {
                 <Button variant="ghost" size="icon" onClick={() => openEditCourse(c)} aria-label="Edit course">
                   <Edit3 className="h-4 w-4 text-[var(--tp-ink-muted)]" />
                 </Button>
-                <Button variant="ghost" size="icon" onClick={() => deleteCourse(c.id)} aria-label="Delete course">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => {
+                    setDeleteCourseError(null);
+                    setDeleteCourseTarget(c);
+                  }}
+                  aria-label="Delete course"
+                >
                   <Trash2 className="h-4 w-4 text-red-500" />
                 </Button>
               </div>
@@ -524,6 +544,48 @@ export default function AdminCoursesPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteCourseTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteCourseTarget(null);
+            setDeleteCourseError(null);
+          }
+        }}
+        title={
+          deleteCourseTarget &&
+          (deleteCourseTarget.batches.length > 0 || (deleteCourseTarget.studentCount ?? 0) > 0)
+            ? 'Course Cannot Be Deleted'
+            : 'Delete Course'
+        }
+        description={
+          deleteCourseTarget &&
+          (deleteCourseTarget.batches.length > 0 || (deleteCourseTarget.studentCount ?? 0) > 0) ? (
+            <>
+              <strong>{deleteCourseTarget.name}</strong> has{' '}
+              {deleteCourseTarget.batches.length} batch
+              {deleteCourseTarget.batches.length === 1 ? '' : 'es'} and{' '}
+              {deleteCourseTarget.studentCount ?? 0} enrolled student
+              {(deleteCourseTarget.studentCount ?? 0) === 1 ? '' : 's'}. Remove or move them first,
+              or hide this course instead of deleting it.
+            </>
+          ) : (
+            <>
+              Permanently delete <strong>{deleteCourseTarget?.name}</strong>? This action cannot be
+              undone.
+            </>
+          )
+        }
+        blocked={Boolean(
+          deleteCourseTarget &&
+            (deleteCourseTarget.batches.length > 0 || (deleteCourseTarget.studentCount ?? 0) > 0)
+        )}
+        confirmLabel="Delete Course"
+        loading={deletingCourse}
+        error={deleteCourseError}
+        onConfirm={confirmDeleteCourse}
+      />
     </div>
   );
 }

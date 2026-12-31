@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CustomSelect } from '@/components/ui/custom-select';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { TableSkeleton } from '@/components/ui/skeleton';
 
 interface ActivityRow {
@@ -27,6 +28,9 @@ export default function AdminActivityPage() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [severity, setSeverity] = useState('all');
+  const [pruneOpen, setPruneOpen] = useState(false);
+  const [pruning, setPruning] = useState(false);
+  const [pruneError, setPruneError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -49,17 +53,25 @@ export default function AdminActivityPage() {
     return () => clearTimeout(id);
   }, [load]);
 
-  const handlePrune = async () => {
-    if (!confirm('Delete standard (non-critical) logs older than 90 days?')) return;
-    const res = await fetch('/api/admin/activity', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ olderThanDays: 90 }),
-    });
-    const d = await res.json();
-    if (res.ok) {
-      toast.success(`Pruned ${d.prunedCount} old standard log(s).`);
-      void load();
+  const confirmPrune = async () => {
+    setPruning(true);
+    setPruneError(null);
+    try {
+      const res = await fetch('/api/admin/activity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ olderThanDays: 90 }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok) {
+        toast.success(`Pruned ${d.prunedCount} old standard log(s).`);
+        setPruneOpen(false);
+        void load();
+      } else {
+        setPruneError(d.error || 'Could not prune logs.');
+      }
+    } finally {
+      setPruning(false);
     }
   };
 
@@ -87,7 +99,15 @@ export default function AdminActivityPage() {
             { value: 'standard', label: 'Standard' },
           ]}
         />
-        <Button variant="outline" size="sm" className="rounded-full" onClick={handlePrune}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="rounded-full"
+          onClick={() => {
+            setPruneError(null);
+            setPruneOpen(true);
+          }}
+        >
           <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Prune &gt;90d Standard
         </Button>
       </div>
@@ -137,6 +157,23 @@ export default function AdminActivityPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={pruneOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPruneOpen(false);
+            setPruneError(null);
+          }
+        }}
+        title="Prune Old Activity Logs"
+        description="Permanently delete standard (non-critical) activity logs older than 90 days? Critical security logs will be preserved."
+        confirmLabel="Prune Logs"
+        variant="warning"
+        loading={pruning}
+        error={pruneError}
+        onConfirm={confirmPrune}
+      />
     </div>
   );
 }

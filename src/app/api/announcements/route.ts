@@ -115,36 +115,40 @@ export async function DELETE(req: Request) {
   const guard = await requireTeacher();
   if (!guard.ok) return guard.response;
 
-  const url = new URL(req.url);
-  const id = url.searchParams.get('id');
-  if (!id) return apiError('Announcement ID is required.', 400);
+  try {
+    const url = new URL(req.url);
+    const id = url.searchParams.get('id');
+    if (!id) return apiError('Announcement ID is required.', 400);
 
-  const [existing] = await db
-    .select({
-      id: announcements.id,
-      courseId: announcements.courseId,
-      batchId: announcements.batchId,
-      createdByUserId: announcements.createdByUserId,
-    })
-    .from(announcements)
-    .where(eq(announcements.id, id))
-    .limit(1);
+    const [existing] = await db
+      .select({
+        id: announcements.id,
+        courseId: announcements.courseId,
+        batchId: announcements.batchId,
+        createdByUserId: announcements.createdByUserId,
+      })
+      .from(announcements)
+      .where(eq(announcements.id, id))
+      .limit(1);
 
-  if (!existing) return apiError('Announcement not found.', 404);
+    if (!existing) return apiError('Announcement not found.', 404);
 
-  if (guard.session.user.role !== 'admin' && existing.createdByUserId !== guard.session.user.id) {
-    if (existing.batchId) {
-      const allowed = await isTeacherAssignedToBatch(
-        guard.session.user.id,
-        guard.session.user.role,
-        existing.batchId
-      );
-      if (!allowed) return apiError('You do not have permission to delete this announcement.', 403);
-    } else {
-      return apiError('You do not have permission to delete this announcement.', 403);
+    if (guard.session.user.role !== 'admin' && existing.createdByUserId !== guard.session.user.id) {
+      if (existing.batchId) {
+        const allowed = await isTeacherAssignedToBatch(
+          guard.session.user.id,
+          guard.session.user.role,
+          existing.batchId
+        );
+        if (!allowed) return apiError('You do not have permission to delete this announcement.', 403);
+      } else {
+        return apiError('You do not have permission to delete this announcement.', 403);
+      }
     }
-  }
 
-  await db.delete(announcements).where(eq(announcements.id, id));
-  return NextResponse.json({ success: true });
+    await db.delete(announcements).where(eq(announcements.id, id));
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    return handleRouteError(err, 'Could not delete announcement.');
+  }
 }

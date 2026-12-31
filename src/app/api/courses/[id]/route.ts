@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { batches, courses } from '@/db/schema';
+import { batches, courses, enrollments } from '@/db/schema';
 import { requireAdmin } from '@/lib/auth/rbac';
 import { courseSchema } from '@/lib/validators/academy';
 import { apiError, handleRouteError } from '@/lib/api/errors';
@@ -64,8 +64,44 @@ export async function DELETE(
   const guard = await requireAdmin();
   if (!guard.ok) return guard.response;
 
-  const { id } = await context.params;
-  const deleted = await db.delete(courses).where(eq(courses.id, id)).returning({ id: courses.id });
-  if (deleted.length === 0) return apiError('Course not found.', 404);
-  return NextResponse.json({ success: true });
+  try {
+    const { id } = await context.params;
+    const [existing] = await db
+      .select({ id: courses.id, name: courses.name })
+      .from(courses)
+      .where(eq(courses.id, id))
+      .limit(1);
+    if (!existing) return apiError('Course not found.', 404);
+
+    const [[batchRow], [enrollRow]] = await Promise.all([
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(batches)
+        .where(eq(batches.courseId, id)),
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(enrollments)
+        .where(eq(enrollments.courseId, id)),
+    ]);
+
+    const batchCount = batchRow?.count ?? 0;
+    const enrollmentCount = enrollRow?.count ?? 0;
+
+    if (batchCount > 0 || enrollmentCount > 0) {
+      const parts: string[] = [];
+      if (batchCount > 0) parts.push(`${batchCount} batch${batchCount === 1 ? '' : 'es'}`);
+      if (enrollmentCount > 0) {
+        parts.push(`${enrollmentCount} student enrollment${enrollmentCount === 1 ? '' : 's'}`);
+      }
+      return apiError(
+        `Cannot delete "${existing.name}" because it has ${parts.join(' and ')}. Remove or move them first, or hide the course instead.`,
+        409
+      );
+    }
+
+    await db.delete(courses).where(eq(courses.id, id));
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    return handleRouteError(err, 'Could not delete course.');
+  }
 }

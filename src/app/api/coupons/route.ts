@@ -117,10 +117,18 @@ export async function DELETE(req: Request) {
   const guard = await requireAdmin();
   if (!guard.ok) return guard.response;
 
-  const url = new URL(req.url);
-  const id = url.searchParams.get('id');
-  if (!id) return apiError('Coupon ID required.', 400);
+  try {
+    const url = new URL(req.url);
+    const id = url.searchParams.get('id');
+    if (!id) return apiError('Coupon ID required.', 400);
 
-  await db.delete(coupons).where(eq(coupons.id, id));
-  return NextResponse.json({ success: true });
+    const deleted = await db
+      .delete(coupons)
+      .where(eq(coupons.id, id))
+      .returning({ id: coupons.id });
+    if (deleted.length === 0) return apiError('Coupon not found.', 404);
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    return handleRouteError(err, 'Could not delete coupon.');
+  }
 }

@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { CustomSelect } from '@/components/ui/custom-select';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { Switch } from '@/components/ui/switch';
 import { CardSkeleton } from '@/components/ui/skeleton';
@@ -171,12 +172,26 @@ export default function AdminResourcesPage() {
     }
   };
 
-  const deleteResource = async (id: string) => {
-    if (!confirm('Delete this resource?')) return;
-    const res = await fetch(`/api/resources?id=${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      toast.success('Resource deleted.');
-      void load();
+  const [deleteTarget, setDeleteTarget] = useState<ResourceRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const confirmDeleteResource = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch(`/api/resources?id=${deleteTarget.id}`, { method: 'DELETE' });
+      if (res.ok) {
+        toast.success('Resource deleted.');
+        setDeleteTarget(null);
+        void load();
+      } else {
+        const d = await res.json().catch(() => ({}));
+        setDeleteError(d.error || 'Could not delete resource.');
+      }
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -351,13 +366,42 @@ export default function AdminResourcesPage() {
                   <UserPlus className="mr-1.5 h-3.5 w-3.5" /> Give Access to Newcomers
                 </Button>
               )}
-              <Button size="sm" variant="ghost" onClick={() => deleteResource(r.id)}>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setDeleteError(null);
+                  setDeleteTarget(r);
+                }}
+                aria-label="Delete resource"
+              >
                 <Trash2 className="h-4 w-4 text-red-500" />
               </Button>
             </div>
           </div>
         ))}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteTarget(null);
+            setDeleteError(null);
+          }
+        }}
+        title="Delete Resource"
+        description={
+          <>
+            Permanently delete <strong>{deleteTarget?.title}</strong> and remove any attached files?
+            Students will immediately lose access to it.
+          </>
+        }
+        confirmLabel="Delete Resource"
+        loading={deleting}
+        error={deleteError}
+        onConfirm={confirmDeleteResource}
+      />
     </div>
   );
 }

@@ -159,8 +159,30 @@ export async function DELETE(
   const guard = await requireAdmin();
   if (!guard.ok) return guard.response;
 
-  const { id } = await context.params;
-  const deleted = await db.delete(batches).where(eq(batches.id, id)).returning({ id: batches.id });
-  if (deleted.length === 0) return apiError('Batch not found.', 404);
-  return NextResponse.json({ success: true });
+  try {
+    const { id } = await context.params;
+    const [existing] = await db
+      .select({ id: batches.id, name: batches.name })
+      .from(batches)
+      .where(eq(batches.id, id))
+      .limit(1);
+    if (!existing) return apiError('Batch not found.', 404);
+
+    const enrolledRows = await db
+      .select({ id: enrollments.id })
+      .from(enrollments)
+      .where(eq(enrollments.batchId, id));
+
+    if (enrolledRows.length > 0) {
+      return apiError(
+        `Cannot delete "${existing.name}" because ${enrolledRows.length} student enrollment${enrolledRows.length === 1 ? ' is' : 's are'} assigned to this batch. Transfer them to another batch first.`,
+        409
+      );
+    }
+
+    await db.delete(batches).where(eq(batches.id, id));
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    return handleRouteError(err, 'Could not delete batch.');
+  }
 }
