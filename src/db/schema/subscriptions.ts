@@ -139,7 +139,7 @@ export const coupons = pgTable(
     'coupons',
     {
         id: uuid('id').defaultRandom().primaryKey(),
-        code: varchar('code', { length: 30 }).notNull().unique(),
+        code: varchar('code', { length: 30 }).notNull(),
         description: text('description').default(''),
         offerMessage: text('offer_message').default(''),
         offerMessageBn: text('offer_message_bn'),

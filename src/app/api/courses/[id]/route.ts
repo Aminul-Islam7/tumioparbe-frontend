@@ -42,6 +42,7 @@ export async function PATCH(
     if (data.annualFeeEnabled !== undefined) updateValues.annualFeeEnabled = data.annualFeeEnabled;
     if (data.annualFeeAmount !== undefined) updateValues.annualFeeAmount = data.annualFeeAmount.toFixed(2);
     if (data.audienceType !== undefined) updateValues.audienceType = data.audienceType;
+    if (data.featuredCouponId !== undefined) updateValues.featuredCouponId = data.featuredCouponId || null;
     if (data.isActive !== undefined) updateValues.isActive = data.isActive;
 
     const [updated] = await db

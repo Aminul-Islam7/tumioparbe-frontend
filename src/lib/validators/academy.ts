@@ -31,6 +31,7 @@ export const courseSchema = z.object({
   annualFeeEnabled: z.boolean(),
   annualFeeAmount: z.coerce.number().min(0),
   audienceType: z.enum(['kids', 'teens_adults', 'all']),
+  featuredCouponId: z.string().uuid().nullable().optional(),
   isActive: z.boolean(),
 });
 

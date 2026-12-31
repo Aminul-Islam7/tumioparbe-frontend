@@ -32,6 +32,23 @@ export async function POST(req: Request) {
     const body = await req.json();
     const data = couponSchema.parse(body);
 
+    const targetCourseId = data.scopeType === 'course' ? data.courseId || null : null;
+    const targetPlanId = data.scopeType === 'membership' ? data.membershipPlanId || null : null;
+
+    const sameCode = await db.select().from(coupons).where(eq(coupons.code, data.code));
+    const duplicate = sameCode.find(
+      (c) =>
+        c.scopeType === data.scopeType &&
+        (c.courseId ?? null) === targetCourseId &&
+        (c.membershipPlanId ?? null) === targetPlanId
+    );
+    if (duplicate) {
+      return apiError(
+        `A coupon with code "${data.code}" already exists for this scope. Choose a different course or code.`,
+        409
+      );
+    }
+
     const [created] = await db
       .insert(coupons)
       .values({
@@ -40,8 +57,8 @@ export async function POST(req: Request) {
         offerMessage: data.offerMessage || '',
         offerMessageBn: data.offerMessageBn || null,
         scopeType: data.scopeType,
-        courseId: data.scopeType === 'course' ? data.courseId || null : null,
-        membershipPlanId: data.scopeType === 'membership' ? data.membershipPlanId || null : null,
+        courseId: targetCourseId,
+        membershipPlanId: targetPlanId,
         isPublic: data.isPublic,
         admissionFeeDiscount: data.admissionFeeDiscount.toFixed(2),
         tuitionFeeDiscount: data.tuitionFeeDiscount.toFixed(2),
@@ -85,6 +102,24 @@ export async function PATCH(req: Request) {
 
     // Full edit
     const data = updateCouponSchema.parse(body);
+    const targetCourseId = data.scopeType === 'course' ? data.courseId || null : null;
+    const targetPlanId = data.scopeType === 'membership' ? data.membershipPlanId || null : null;
+
+    const sameCode = await db.select().from(coupons).where(eq(coupons.code, data.code));
+    const duplicate = sameCode.find(
+      (c) =>
+        c.id !== data.id &&
+        c.scopeType === data.scopeType &&
+        (c.courseId ?? null) === targetCourseId &&
+        (c.membershipPlanId ?? null) === targetPlanId
+    );
+    if (duplicate) {
+      return apiError(
+        `A coupon with code "${data.code}" already exists for this scope. Choose a different course or code.`,
+        409
+      );
+    }
+
     const [updated] = await db
       .update(coupons)
       .set({
@@ -93,8 +128,8 @@ export async function PATCH(req: Request) {
         offerMessage: data.offerMessage || '',
         offerMessageBn: data.offerMessageBn || null,
         scopeType: data.scopeType,
-        courseId: data.scopeType === 'course' ? data.courseId || null : null,
-        membershipPlanId: data.scopeType === 'membership' ? data.membershipPlanId || null : null,
+        courseId: targetCourseId,
+        membershipPlanId: targetPlanId,
         isPublic: data.isPublic,
         admissionFeeDiscount: data.admissionFeeDiscount.toFixed(2),
         tuitionFeeDiscount: data.tuitionFeeDiscount.toFixed(2),

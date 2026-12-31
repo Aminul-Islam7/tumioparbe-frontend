@@ -47,18 +47,22 @@ export async function GET(req: Request) {
         schedules: allSchedules.filter((s) => s.batchId === b.id && s.isActive),
       }));
 
-    const courseCoupons = publicCoupons.filter(
-      (c) =>
-        c.isActive &&
-        (!c.expiresAt || c.expiresAt.getTime() > Date.now()) &&
-        (c.scopeType === 'all' || (c.scopeType === 'course' && c.courseId === course.id))
-    );
+    const featuredCoupon = course.featuredCouponId
+      ? publicCoupons.find(
+          (c) =>
+            c.id === course.featuredCouponId &&
+            c.isActive &&
+            (!c.expiresAt || c.expiresAt.getTime() > Date.now())
+        ) ?? null
+      : null;
 
     return {
       ...course,
       batches: courseBatches,
       studentCount: studentsByCourse.get(course.id)?.size ?? 0,
-      publicCoupons: courseCoupons,
+      featuredCoupon,
+      // Only promote the explicitly featured coupon on course enrollment cards
+      publicCoupons: featuredCoupon ? [featuredCoupon] : [],
     };
   });
 
@@ -87,6 +91,7 @@ export async function POST(req: Request) {
         annualFeeEnabled: data.annualFeeEnabled,
         annualFeeAmount: data.annualFeeAmount.toFixed(2),
         audienceType: data.audienceType,
+        featuredCouponId: data.featuredCouponId || null,
         isActive: data.isActive,
       })
       .returning();

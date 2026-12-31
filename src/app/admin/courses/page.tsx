@@ -8,6 +8,7 @@ import {
   Loader2,
   Lock,
   Plus,
+  Tag,
   Trash2,
   Unlock,
   Users,
@@ -16,6 +17,7 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Textarea } from '@/components/ui/input';
+import { CustomSelect } from '@/components/ui/custom-select';
 import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { Switch } from '@/components/ui/switch';
 import { CardSkeleton } from '@/components/ui/skeleton';
@@ -36,6 +38,17 @@ interface BatchRow {
   isVisible: boolean;
 }
 
+interface CouponOption {
+  id: string;
+  code: string;
+  offerMessage: string | null;
+  scopeType: string;
+  courseId: string | null;
+  isPublic: boolean;
+  isActive: boolean;
+  expiresAt: string | null;
+}
+
 interface CourseRow {
   id: string;
   slug: string;
@@ -48,6 +61,8 @@ interface CourseRow {
   allowanceDays: number;
   annualFeeEnabled: boolean;
   annualFeeAmount: string;
+  featuredCouponId: string | null;
+  featuredCoupon?: CouponOption | null;
   isActive: boolean;
   batches: BatchRow[];
   studentCount?: number;
@@ -55,6 +70,7 @@ interface CourseRow {
 
 export default function AdminCoursesPage() {
   const [courses, setCourses] = useState<CourseRow[]>([]);
+  const [coupons, setCoupons] = useState<CouponOption[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [courseModalOpen, setCourseModalOpen] = useState(false);
@@ -69,6 +85,7 @@ export default function AdminCoursesPage() {
     allowanceDays: '30',
     annualFeeEnabled: false,
     annualFeeAmount: '500',
+    featuredCouponId: '',
     isActive: true,
   });
   const [savingCourse, setSavingCourse] = useState(false);
@@ -84,9 +101,16 @@ export default function AdminCoursesPage() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch('/api/courses?all=true');
-      const data = await res.json();
+      const [coursesRes, couponsRes] = await Promise.all([
+        fetch('/api/courses?all=true'),
+        fetch('/api/coupons'),
+      ]);
+      const data = await coursesRes.json();
       setCourses(data.courses ?? []);
+      if (couponsRes.ok) {
+        const cd = await couponsRes.json();
+        setCoupons(cd.coupons ?? []);
+      }
     } finally {
       setLoading(false);
     }
@@ -109,6 +133,7 @@ export default function AdminCoursesPage() {
       allowanceDays: '30',
       annualFeeEnabled: false,
       annualFeeAmount: '500',
+      featuredCouponId: '',
       isActive: true,
     });
     setCourseModalOpen(true);
@@ -127,6 +152,7 @@ export default function AdminCoursesPage() {
       allowanceDays: String(c.allowanceDays),
       annualFeeEnabled: c.annualFeeEnabled,
       annualFeeAmount: String(Number(c.annualFeeAmount)),
+      featuredCouponId: c.featuredCouponId || '',
       isActive: c.isActive,
     });
     setCourseModalOpen(true);
@@ -157,6 +183,7 @@ export default function AdminCoursesPage() {
           annualFeeEnabled: cForm.annualFeeEnabled,
           annualFeeAmount: Number(cForm.annualFeeAmount),
           audienceType: 'kids',
+          featuredCouponId: cForm.featuredCouponId || null,
           isActive: cForm.isActive,
         }),
       });
@@ -251,6 +278,12 @@ export default function AdminCoursesPage() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-lg font-extrabold text-[var(--tp-ink)]">{c.name}</h3>
+                    {c.featuredCoupon && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#E6327C] to-[#C2410C] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
+                        <Tag className="h-3 w-3" />
+                        Offer
+                      </span>
+                    )}
                     {!c.isActive && <Badge variant="secondary">Hidden</Badge>}
                   </div>
                   {c.nameBn && <p className="text-xs font-medium text-[var(--tp-ink-muted)]">{c.nameBn}</p>}
@@ -483,6 +516,36 @@ export default function AdminCoursesPage() {
                 onCheckedChange={(v) => setCForm({ ...cForm, isActive: v })}
               />
             </label>
+            <div className="space-y-1.5">
+              <Label>Featured Promotion</Label>
+              <CustomSelect
+                size="sm"
+                triggerClassName="h-10 text-sm"
+                value={cForm.featuredCouponId}
+                onChange={(val) => setCForm({ ...cForm, featuredCouponId: val })}
+                placeholder="No featured promotion"
+                options={[
+                  { value: '', label: 'None (no featured offer)' },
+                  ...coupons
+                    .filter(
+                      (cp) =>
+                        cp.isActive &&
+                        cp.isPublic &&
+                        (!cp.expiresAt || new Date(cp.expiresAt).getTime() > Date.now()) &&
+                        (cp.scopeType === 'all' ||
+                          (cp.scopeType === 'course' &&
+                            (!editingCourse || cp.courseId === editingCourse.id)))
+                    )
+                    .map((cp) => ({
+                      value: cp.id,
+                      label: cp.offerMessage ? `${cp.code} — ${cp.offerMessage}` : cp.code,
+                    })),
+                ]}
+              />
+              <p className="text-[11px] text-[var(--tp-ink-muted)]">
+                Select a public active coupon to promote on this course&apos;s enrollment card.
+              </p>
+            </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCourseModalOpen(false)}>
                 Cancel

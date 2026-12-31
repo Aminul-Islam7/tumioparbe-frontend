@@ -84,23 +84,30 @@ async function resolveCoupon(
   if (!couponCode || !couponCode.trim()) return null;
   const code = couponCode.trim().toUpperCase();
 
-  const [coupon] = await db
+  const matches = await db
     .select()
     .from(coupons)
-    .where(eq(coupons.code, code))
-    .limit(1);
+    .where(eq(coupons.code, code));
 
-  if (!coupon || !coupon.isActive) return null;
-  if (coupon.expiresAt && coupon.expiresAt.getTime() < Date.now()) return null;
+  const valid = matches.filter(
+    (c) => c.isActive && (!c.expiresAt || c.expiresAt.getTime() >= Date.now())
+  );
 
-  if (coupon.scopeType === 'course' && coupon.courseId !== scope.courseId) {
-    return null;
+  // Prefer exact scope match over global 'all' coupon with the same code
+  if (scope.courseId) {
+    const exactCourse = valid.find(
+      (c) => c.scopeType === 'course' && c.courseId === scope.courseId
+    );
+    if (exactCourse) return exactCourse;
   }
-  if (coupon.scopeType === 'membership' && coupon.membershipPlanId !== scope.membershipPlanId) {
-    return null;
+  if (scope.membershipPlanId) {
+    const exactPlan = valid.find(
+      (c) => c.scopeType === 'membership' && c.membershipPlanId === scope.membershipPlanId
+    );
+    if (exactPlan) return exactPlan;
   }
 
-  return coupon;
+  return valid.find((c) => c.scopeType === 'all') ?? null;
 }
 
 export async function calculateEnrollmentPricing(params: {
