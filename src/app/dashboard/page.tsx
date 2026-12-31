@@ -13,7 +13,6 @@ import {
   Lock,
   MapPin,
   Phone,
-  Sparkles,
   User,
   Users,
   Video,
@@ -185,7 +184,7 @@ export default function DashboardPage() {
             <p className="text-[var(--tp-ink-muted)]">{t.dashboard.noEnrollments}</p>
             <Link href="/dashboard/courses">
               <Button className="rounded-full px-7 font-bold">
-                <Sparkles className="mr-1.5 h-4 w-4" /> {t.dashboard.browseCourses}
+                <BookOpen className="mr-1.5 h-4 w-4" /> {t.dashboard.browseCourses}
               </Button>
             </Link>
           </div>

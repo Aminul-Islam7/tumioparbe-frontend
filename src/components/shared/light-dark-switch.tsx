@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTheme } from 'next-themes';
 import { motion } from 'framer-motion';
-import { Sun, Moon, Stars } from 'lucide-react';
+import { Sun, Moon } from 'lucide-react';
 
 interface LightDarkSwitchProps {
   className?: string;
@@ -71,7 +71,7 @@ export default function LightDarkSwitch({ className }: LightDarkSwitchProps) {
           <Sun className="h-5 w-5" strokeWidth={2} />
         </span>
 
-        {/* Moon & stars (dark mode) */}
+        {/* Moon (dark mode) */}
         <span
           className="relative hidden items-center justify-center transition-colors dark:flex"
           style={{
@@ -82,10 +82,6 @@ export default function LightDarkSwitch({ className }: LightDarkSwitchProps) {
           }}
         >
           <Moon className="h-5 w-5" strokeWidth={2} />
-          <Stars
-            className="absolute -right-0.5 -top-0.5 h-2 w-2 text-sunny"
-            strokeWidth={2}
-          />
         </span>
       </div>
     </motion.button>

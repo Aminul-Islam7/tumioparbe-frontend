@@ -13,7 +13,6 @@ import {
   Play,
   Receipt,
   ShieldCheck,
-  Sparkles,
   Users,
   Video,
 } from 'lucide-react';
@@ -161,7 +160,6 @@ export default function HomePage() {
             <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
               <div className="space-y-6 text-center lg:col-span-6 lg:text-left">
                 <span className="inline-flex items-center gap-2 rounded-full bg-[var(--tp-surface)] px-4 py-1.5 text-xs font-bold text-[var(--tp-cta)] shadow-sm">
-                  <Sparkles className="h-3.5 w-3.5" />
                   {locale === 'bn'
                     ? 'শিশু-কিশোরদের সৃজনশীল পারফর্মিং প্ল্যাটফর্ম'
                     : 'Creative Performing Arts Platform for Kids & Teens'}

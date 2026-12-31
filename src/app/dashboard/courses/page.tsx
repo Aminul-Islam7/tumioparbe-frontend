@@ -6,7 +6,6 @@ import {
   ArrowRight,
   Calendar,
   CheckCircle2,
-  Sparkles,
   Tag,
   User,
 } from 'lucide-react';
@@ -286,7 +285,7 @@ export default function CoursesPage() {
                         className="block"
                       >
                         <Button className="w-full rounded-full bg-sky-500 font-bold text-white hover:bg-sky-600 shadow-none">
-                          <Sparkles className="mr-1.5 h-4 w-4" />
+                          <ArrowRight className="mr-1.5 h-4 w-4" />
                           {selectedStudent
                             ? locale === 'bn'
                               ? `${selectedStudent.name}-কে ভর্তি করুন`
