@@ -369,7 +369,6 @@ export default function ClassroomDetailPage() {
                     <p className="text-[11px] text-muted-foreground">
                       {a.authorName ? (
                         <>
-                          {locale === 'bn' ? 'পোস্ট করেছেন' : 'Posted by'}{' '}
                           <span className="font-semibold text-foreground">{a.authorName}</span> •{' '}
                         </>
                       ) : null}

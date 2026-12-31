@@ -16,6 +16,7 @@ import {
   User,
   Users,
   Video,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/use-auth';
@@ -77,6 +78,39 @@ export default function DashboardPage() {
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [liveByBatch, setLiveByBatch] = useState<Record<string, LiveSession | null>>({});
   const [loading, setLoading] = useState(true);
+  const [dismissedNoticeIds, setDismissedNoticeIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('tp_dismissed_notices');
+      if (saved) setDismissedNoticeIds(JSON.parse(saved));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const dismissNotice = (id: string) => {
+    setDismissedNoticeIds((prev) => {
+      const next = Array.from(new Set([...prev, id]));
+      try {
+        window.localStorage.setItem('tp_dismissed_notices', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const formatTimeAgo = (iso: string) => {
+    const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+    if (diffSec < 60) return 'now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h`;
+    const diffDay = Math.floor(diffHr / 24);
+    return `${diffDay}d`;
+  };
   const [recentResources, setRecentResources] = useState<
     Array<{
       id: string;
@@ -311,55 +345,58 @@ export default function DashboardPage() {
                       <div className="rounded-2xl bg-amber-50 p-4 text-xs leading-relaxed text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
                         {t.dashboard.accessExpiredNotice}
                       </div>
-                    ) : (
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div className="rounded-2xl bg-[var(--tp-surface-subtle)] p-3.5 space-y-2">
-                          <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--tp-ink)]">
-                            <Bell className="h-3.5 w-3.5 text-[var(--tp-cta)]" />
-                            {locale === 'bn' ? 'সর্বশেষ নোটিশ' : 'Latest Notices'}
-                          </p>
-                          {enr.latestAnnouncements.length === 0 ? (
-                            <p className="text-[11px] text-[var(--tp-ink-muted)]">
-                              {t.classroom.noAnnouncements}
-                            </p>
-                          ) : (
-                            enr.latestAnnouncements.map((a) => (
-                              <div key={a.id} className="text-[11px]">
-                                <p className="truncate font-semibold text-[var(--tp-ink)]">
-                                  {a.title}
-                                </p>
-                                <p className="line-clamp-1 text-[var(--tp-ink-muted)]">
-                                  {a.body}
-                                </p>
-                              </div>
-                            ))
-                          )}
-                        </div>
+                    ) : (() => {
+                        const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+                        const latestNotice = enr.latestAnnouncements.find(
+                          (a) =>
+                            !dismissedNoticeIds.includes(a.id) &&
+                            Date.now() - new Date(a.createdAt).getTime() <= SEVEN_DAYS_MS
+                        );
+                        const latestResource = enr.latestResources[0] ?? null;
 
-                        <div className="rounded-2xl bg-[var(--tp-surface-subtle)] p-3.5 space-y-2">
-                          <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--tp-ink)]">
-                            <FolderOpen className="h-3.5 w-3.5 text-[var(--tp-resource-accent)]" />
-                            {locale === 'bn' ? 'নতুন রিসোর্স' : 'Latest Resources'}
-                          </p>
-                          {enr.latestResources.length === 0 ? (
-                            <p className="text-[11px] text-[var(--tp-ink-muted)]">
-                              {t.classroom.noResources}
-                            </p>
-                          ) : (
-                            enr.latestResources.map((r) => (
-                              <div key={r.id} className="text-[11px]">
-                                <p className="truncate font-semibold text-[var(--tp-ink)]">
-                                  {r.title}
-                                </p>
-                                <p className="text-[var(--tp-ink-muted)]">
-                                  {new Date(r.effectiveAt).toLocaleDateString()}
-                                </p>
+                        if (!latestNotice && !latestResource) return null;
+
+                        return (
+                          <div className="space-y-1.5">
+                            {latestNotice && (
+                              <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--tp-surface-subtle)] px-3 py-2 text-xs">
+                                <div className="flex min-w-0 items-center gap-2">
+                                  <Bell className="h-3.5 w-3.5 shrink-0 text-[var(--tp-cta)]" />
+                                  <span className="truncate font-semibold text-[var(--tp-ink)]">
+                                    {latestNotice.title}
+                                  </span>
+                                  <span className="shrink-0 text-[10px] font-medium text-[var(--tp-ink-muted)]">
+                                    {formatTimeAgo(latestNotice.createdAt)}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => dismissNotice(latestNotice.id)}
+                                  aria-label="Dismiss notice"
+                                  className="shrink-0 rounded-full p-0.5 text-[var(--tp-ink-muted)] transition-colors hover:bg-black/8 hover:text-[var(--tp-ink)] dark:hover:bg-white/10"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
                               </div>
-                            ))
-                          )}
-                        </div>
-                      </div>
-                    )}
+                            )}
+
+                            {latestResource && (
+                              <Link
+                                href="/dashboard/resources"
+                                className="flex items-center justify-between gap-2 rounded-xl bg-[var(--tp-surface-subtle)] px-3 py-2 text-xs transition-colors hover:bg-[var(--tp-resource-soft)]/70"
+                              >
+                                <div className="flex min-w-0 items-center gap-2">
+                                  <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[var(--tp-resource-accent)]" />
+                                  <span className="truncate font-semibold text-[var(--tp-ink)]">
+                                    {latestResource.title}
+                                  </span>
+                                </div>
+                                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--tp-ink-muted)]" />
+                              </Link>
+                            )}
+                          </div>
+                        );
+                      })()}
 
                     {/* Actions */}
                     <div className="mt-auto flex flex-col gap-2 pt-1 sm:flex-row">
