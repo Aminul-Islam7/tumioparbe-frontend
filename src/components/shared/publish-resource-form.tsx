@@ -435,8 +435,6 @@ export function PublishResourceForm({
       </div>
 
       <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
-        <InlineFeedback status={feedback} />
-
         {/* Multi-file Drag & Drop Zone (FIRST section) */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -858,15 +856,18 @@ export function PublishResourceForm({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-3 border-t border-black/6 pt-4 dark:border-white/10">
-          <Button
-            type="submit"
-            disabled={uploading}
-            className="h-11 rounded-full bg-sky-500 px-7 font-bold text-white shadow-md shadow-sky-500/25 hover:bg-sky-600"
-          >
-            {uploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {uploadStatus || 'Publish Resource'}
-          </Button>
+        <div className="space-y-3 border-t border-black/6 pt-4 dark:border-white/10">
+          <InlineFeedback status={feedback} />
+          <div className="flex items-center justify-end gap-3">
+            <Button
+              type="submit"
+              disabled={uploading}
+              className="h-11 rounded-full bg-sky-500 px-7 font-bold text-white shadow-md shadow-sky-500/25 hover:bg-sky-600"
+            >
+              {uploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {uploadStatus || 'Publish Resource'}
+            </Button>
+          </div>
         </div>
       </form>
 

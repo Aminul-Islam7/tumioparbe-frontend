@@ -291,7 +291,6 @@ export default function StudentsPage() {
             </DialogTitle>
           </DialogHeader>
           <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <InlineFeedback status={formFeedback} />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label>{t.auth.studentNameLabel} *</Label>
@@ -322,6 +321,7 @@ export default function StudentsPage() {
                 <Input {...register('currentClass')} placeholder="e.g. Class 4" />
               </div>
             </div>
+            <InlineFeedback status={formFeedback} />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
                 {t.common.cancel}

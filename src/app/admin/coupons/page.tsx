@@ -311,7 +311,6 @@ export default function AdminCouponsPage() {
             <DialogTitle>{editingId ? 'Edit Coupon' : 'Create Coupon'}</DialogTitle>
           </DialogHeader>
           <form noValidate onSubmit={handleSave} className="space-y-3">
-            <InlineFeedback status={formFeedback} />
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>Coupon Code *</Label>
@@ -433,6 +432,7 @@ export default function AdminCouponsPage() {
                 </label>
               </div>
             </div>
+            <InlineFeedback status={formFeedback} />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
                 Cancel

@@ -260,7 +260,6 @@ export default function AdminUsersPage() {
             <DialogDescription>No OTP required — direct admin account creation</DialogDescription>
           </DialogHeader>
           <form noValidate onSubmit={form.handleSubmit(onCreate)} className="space-y-3.5">
-            <InlineFeedback status={createFeedback} />
             <div className="space-y-1">
               <Label>Full Name *</Label>
               <Input {...form.register('name')} placeholder="e.g. Rahim Uddin" />
@@ -349,6 +348,7 @@ export default function AdminUsersPage() {
                 </p>
               )}
             </div>
+            <InlineFeedback status={createFeedback} />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
                 Cancel

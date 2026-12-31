@@ -431,7 +431,6 @@ export default function AdminCoursesPage() {
             <DialogTitle>{editingCourse ? 'Edit Course' : 'Add New Course'}</DialogTitle>
           </DialogHeader>
           <form noValidate onSubmit={saveCourse} className="space-y-3.5">
-            <InlineFeedback status={courseFeedback} />
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>Slug *</Label>
@@ -546,6 +545,7 @@ export default function AdminCoursesPage() {
                 Select a public active coupon to promote on this course&apos;s enrollment card.
               </p>
             </div>
+            <InlineFeedback status={courseFeedback} />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCourseModalOpen(false)}>
                 Cancel
@@ -569,7 +569,6 @@ export default function AdminCoursesPage() {
             <DialogTitle>Add Batch</DialogTitle>
           </DialogHeader>
           <form noValidate onSubmit={saveBatch} className="space-y-3">
-            <InlineFeedback status={batchFeedback} />
             <div className="space-y-1">
               <Label>Batch Name *</Label>
               <Input
@@ -595,6 +594,7 @@ export default function AdminCoursesPage() {
                 placeholder="https://chat.whatsapp.com/..."
               />
             </div>
+            <InlineFeedback status={batchFeedback} />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setBatchModalCourseId(null)}>
                 Cancel

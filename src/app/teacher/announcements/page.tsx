@@ -79,7 +79,6 @@ export default function TeacherAnnouncementsPage() {
         <Bell className="h-5 w-5 text-emerald-600" /> Post Batch Announcement
       </h2>
       <form noValidate onSubmit={handleSubmit} className="space-y-4">
-        <InlineFeedback status={feedback} />
         <div className="space-y-1">
           <Label>Batch *</Label>
           <CustomSelect
@@ -100,6 +99,7 @@ export default function TeacherAnnouncementsPage() {
           <Label>Message (Optional)</Label>
           <Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write notice for this batch..." />
         </div>
+        <InlineFeedback status={feedback} />
         <Button type="submit" disabled={posting} className="rounded-full bg-emerald-600 text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-700 font-bold px-7">
           {posting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
           Publish Notice
