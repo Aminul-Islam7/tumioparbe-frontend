@@ -158,6 +158,38 @@ export default function DashboardPage() {
     }
   };
 
+  const groupedClassrooms = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        primary: EnrollmentPreview;
+        students: Array<{ id: string; name: string }>;
+        allEnrollments: EnrollmentPreview[];
+      }
+    >();
+    for (const enr of enrollments) {
+      const key = `${enr.course.id}::${enr.batch.id}`;
+      const existing = map.get(key);
+      if (existing) {
+        if (!existing.students.some((s) => s.id === enr.student.id)) {
+          existing.students.push({ id: enr.student.id, name: enr.student.name });
+        }
+        existing.allEnrollments.push(enr);
+        // Prefer an enrollment with active access as primary
+        if (!existing.primary.accessState.hasAccess && enr.accessState.hasAccess) {
+          existing.primary = enr;
+        }
+      } else {
+        map.set(key, {
+          primary: enr,
+          students: [{ id: enr.student.id, name: enr.student.name }],
+          allEnrollments: [enr],
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [enrollments]);
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -204,7 +236,7 @@ export default function DashboardPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            {enrollments.map((enr) => {
+            {groupedClassrooms.map(({ primary: enr, students: cardStudents }) => {
               const live = liveByBatch[enr.batch.id];
               const isLiveOrStarting =
                 enr.accessState.hasAccess &&
@@ -217,7 +249,7 @@ export default function DashboardPage() {
 
               return (
                 <article
-                  key={enr.id}
+                  key={`${enr.course.id}::${enr.batch.id}`}
                   className={cn(
                     'tp-surface-card tp-surface-card-hover flex flex-col overflow-hidden rounded-3xl',
                     isLiveOrStarting && 'tp-classroom-live ring-2 ring-[var(--tp-live-accent)]'
@@ -237,9 +269,13 @@ export default function DashboardPage() {
                     {/* Header */}
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="space-y-1">
-                        <Badge variant="course" className="rounded-full">
-                          {enr.student.name}
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {cardStudents.map((st) => (
+                            <Badge key={st.id} variant="course" className="rounded-full">
+                              {st.name}
+                            </Badge>
+                          ))}
+                        </div>
                         <h4 className="text-lg font-extrabold text-[var(--tp-ink)]">
                           {courseTitle}
                         </h4>
