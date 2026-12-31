@@ -47,13 +47,15 @@ export async function GET(req: Request) {
         schedules: allSchedules.filter((s) => s.batchId === b.id && s.isActive),
       }));
 
+    const courseCoupons = publicCoupons.filter(
+      (c) =>
+        c.isActive &&
+        (!c.expiresAt || c.expiresAt.getTime() > Date.now()) &&
+        (c.scopeType === 'all' || (c.scopeType === 'course' && c.courseId === course.id))
+    );
+
     const featuredCoupon = course.featuredCouponId
-      ? publicCoupons.find(
-          (c) =>
-            c.id === course.featuredCouponId &&
-            c.isActive &&
-            (!c.expiresAt || c.expiresAt.getTime() > Date.now())
-        ) ?? null
+      ? courseCoupons.find((c) => c.id === course.featuredCouponId) ?? null
       : null;
 
     return {
@@ -61,8 +63,7 @@ export async function GET(req: Request) {
       batches: courseBatches,
       studentCount: studentsByCourse.get(course.id)?.size ?? 0,
       featuredCoupon,
-      // Only promote the explicitly featured coupon on course enrollment cards
-      publicCoupons: featuredCoupon ? [featuredCoupon] : [],
+      publicCoupons: courseCoupons,
     };
   });
 

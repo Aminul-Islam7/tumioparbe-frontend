@@ -282,9 +282,7 @@ function EnrollCheckoutInner() {
 
   const selectedCourse = courses.find((c) => c.id === selectedCourseId);
   const selectedStudent = students.find((s) => s.id === selectedStudentId);
-  const availableOffers: PublicCoupon[] = selectedCourse?.featuredCoupon
-    ? [selectedCourse.featuredCoupon]
-    : selectedCourse?.publicCoupons ?? [];
+  const availableOffers: PublicCoupon[] = selectedCourse?.publicCoupons ?? [];
 
   if (loading) {
     return (
@@ -366,7 +364,7 @@ function EnrollCheckoutInner() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>{t.nav.courses} *</Label>
+                  <Label>{locale === 'bn' ? 'কোর্স *' : 'Course *'}</Label>
                   <CustomSelect
                     value={selectedCourseId}
                     onChange={(nextId) => {
@@ -563,16 +561,6 @@ function EnrollCheckoutInner() {
                 : 'Select a course and batch to preview fees.'}
             </p>
           )}
-
-          {/* Friendly Info Notice */}
-          <div className="flex items-start gap-2 rounded-2xl bg-[var(--tp-coupon-soft)] px-3.5 py-2.5 text-[11px] font-medium text-[var(--tp-coupon-accent)] dark:bg-amber-950/35 dark:text-amber-200">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span>
-              {locale === 'bn'
-                ? 'রিনিউয়াল সম্পন্ন হলে ক্লাসরুম অ্যাক্সেস তাৎক্ষণিকভাবে চালু হবে।'
-                : 'Classroom access activates immediately once payment is verified.'}
-            </span>
-          </div>
 
           <InlineFeedback status={payFeedback} />
 
