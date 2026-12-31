@@ -382,7 +382,7 @@ export default function DashboardPage() {
 
                             {latestResource && (
                               <Link
-                                href="/dashboard/resources"
+                                href={`/resources/${latestResource.id}`}
                                 className="flex items-center justify-between gap-2 rounded-xl bg-[var(--tp-surface-subtle)] px-3 py-2 text-xs transition-colors hover:bg-[var(--tp-resource-soft)]/70"
                               >
                                 <div className="flex min-w-0 items-center gap-2">
@@ -494,7 +494,7 @@ export default function DashboardPage() {
             {recentResources.map((r) => (
               <Link
                 key={r.id}
-                href="/dashboard/resources"
+                href={`/resources/${r.id}`}
                 className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--tp-surface-subtle)] p-3.5 transition-colors hover:bg-[var(--tp-resource-soft)]/70"
               >
                 <div className="min-w-0">

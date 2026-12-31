@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import {
   Check,
   File as FileIcon,
@@ -106,7 +106,6 @@ export function PublishResourceForm({
   onPublished: () => void;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
   const [courseId, setCourseId] = useState('');
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
@@ -416,8 +415,7 @@ export function PublishResourceForm({
       clearAllFiles();
       onPublished();
       if (createdId) {
-        const base = pathname?.startsWith('/admin') ? '/admin/resources' : '/teacher/resources';
-        router.push(`${base}/${createdId}`);
+        router.push(`/resources/${createdId}`);
       } else {
         setFeedback({
           type: 'success',

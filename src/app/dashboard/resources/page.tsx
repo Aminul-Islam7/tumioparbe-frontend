@@ -1,9 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
-  Download,
-  ExternalLink,
   File as FileIcon,
   FileAudio,
   FileImage,
@@ -13,8 +12,8 @@ import {
   Search,
 } from 'lucide-react';
 import { useI18n } from '@/i18n/provider';
+import { RelativeTime } from '@/components/shared/relative-time';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { CustomSelect } from '@/components/ui/custom-select';
 import { Input } from '@/components/ui/input';
 import { CardSkeleton } from '@/components/ui/skeleton';
@@ -136,71 +135,50 @@ export default function DashboardResourcesPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {filtered.map((r) => (
-            <div
+            <Link
               key={r.id}
-              className="tp-surface-card flex flex-col gap-3 rounded-3xl p-5"
+              href={`/resources/${r.id}`}
+              className="tp-surface-card group flex flex-col gap-3 rounded-3xl p-5 transition-shadow hover:shadow-md"
             >
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="course">
                       {locale === 'bn' && r.courseNameBn ? r.courseNameBn : r.courseName}
                     </Badge>
-                    <span className="text-[11px] text-[var(--tp-ink-muted)]">
-                      {new Date(r.publishedAt).toLocaleDateString()}
-                    </span>
+                    <RelativeTime
+                      date={r.publishedAt}
+                      className="text-[11px] text-[var(--tp-ink-muted)]"
+                    />
                   </div>
-                  <h3 className="mt-2 text-base font-extrabold text-[var(--tp-ink)]">
+                  <h3 className="mt-2 text-base font-extrabold text-[var(--tp-ink)] group-hover:text-[var(--tp-resource-accent)]">
                     {r.title}
                   </h3>
                   {r.description && (
-                    <p className="mt-1 text-xs text-[var(--tp-ink-muted)]">{r.description}</p>
+                    <p className="mt-1 line-clamp-2 text-xs text-[var(--tp-ink-muted)]">
+                      {r.description}
+                    </p>
                   )}
                 </div>
               </div>
 
               {r.attachments.length > 0 && (
-                <div className="space-y-2 pt-1">
+                <div className="flex flex-wrap gap-1.5 pt-1">
                   {r.attachments.map((att) => {
                     const Icon = getIcon(att.mediaType);
-                    const href = att.externalUrl || `/api/resources/${r.id}/stream/${att.id}`;
                     return (
-                      <div
+                      <span
                         key={att.id}
-                        className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--tp-surface-subtle)] px-3.5 py-2.5 text-xs"
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-[var(--tp-surface-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--tp-ink)]"
                       >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <Icon className="h-4 w-4 shrink-0 text-[var(--tp-resource-accent)]" />
-                          <span className="truncate font-semibold text-[var(--tp-ink)]">
-                            {att.fileName}
-                          </span>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <a href={href} target="_blank" rel="noopener noreferrer">
-                            <Button size="sm" variant="ghost" className="h-7 rounded-full px-2.5 text-xs">
-                              <ExternalLink className="mr-1 h-3.5 w-3.5" />
-                              Open
-                            </Button>
-                          </a>
-                          {att.allowDownload && !att.externalUrl && (
-                            <a href={`${href}?download=1`} download={att.fileName}>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-7 rounded-full px-2.5 text-xs"
-                              >
-                                <Download className="mr-1 h-3.5 w-3.5" />
-                                Save
-                              </Button>
-                            </a>
-                          )}
-                        </div>
-                      </div>
+                        <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--tp-resource-accent)]" />
+                        <span className="truncate">{att.fileName}</span>
+                      </span>
                     );
                   })}
                 </div>
               )}
-            </div>
+            </Link>
           ))}
         </div>
       )}

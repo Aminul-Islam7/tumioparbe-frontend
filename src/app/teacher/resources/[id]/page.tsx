@@ -1,9 +1,10 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import { useParams } from 'next/navigation';
-import { ResourceDetailView } from '@/components/shared/resource-detail-view';
-
-export default function TeacherResourceDetailPage() {
-  const { id } = useParams<{ id: string }>();
-  return <ResourceDetailView resourceId={id} backHref="/teacher/resources" />;
+export default async function TeacherResourceDetailRedirect({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  redirect(`/resources/${id}`);
 }

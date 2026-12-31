@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { FolderOpen, Trash2, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
+import { RelativeTime } from '@/components/shared/relative-time';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -103,19 +105,27 @@ export default function AdminResourcesPage() {
             className="tp-surface-card flex flex-wrap items-center justify-between gap-3 rounded-3xl p-5"
           >
             <div>
-              <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={`/resources/${r.id}`}
+                className="group flex flex-wrap items-center gap-2"
+              >
                 <FolderOpen className="h-4 w-4 text-[var(--tp-resource-accent)]" />
-                <span className="font-bold text-[var(--tp-ink)]">{r.title}</span>
+                <span className="font-bold text-[var(--tp-ink)] group-hover:text-[var(--tp-resource-accent)]">
+                  {r.title}
+                </span>
                 <Badge
                   variant={r.enrollmentScopeMode === 'snapshot_current' ? 'warning' : 'course'}
                 >
                   {r.enrollmentScopeMode === 'snapshot_current' ? 'Snapshot' : 'Dynamic'}
                 </Badge>
                 {r.allowDownload && <Badge variant="secondary">Downloadable</Badge>}
-              </div>
-              <p className="mt-1 text-xs text-[var(--tp-ink-muted)]">
-                {r.attachments.length} attachment{r.attachments.length === 1 ? '' : 's'} •{' '}
-                {new Date(r.publishedAt).toLocaleDateString()}
+              </Link>
+              <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[var(--tp-ink-muted)]">
+                <span>
+                  {r.attachments.length} attachment{r.attachments.length === 1 ? '' : 's'}
+                </span>
+                <span>•</span>
+                <RelativeTime date={r.publishedAt} />
               </p>
             </div>
             <div className="flex items-center gap-2">
