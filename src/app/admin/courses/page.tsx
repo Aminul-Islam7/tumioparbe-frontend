@@ -49,6 +49,7 @@ interface CourseRow {
   annualFeeAmount: string;
   isActive: boolean;
   batches: BatchRow[];
+  studentCount?: number;
 }
 
 export default function AdminCoursesPage() {
@@ -239,11 +240,6 @@ export default function AdminCoursesPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-lg font-extrabold text-[var(--tp-ink)]">{c.name}</h3>
                     {!c.isActive && <Badge variant="secondary">Hidden</Badge>}
-                    {c.annualFeeEnabled && (
-                      <Badge variant="warning" className="text-[10px]">
-                        Annual Fee ৳{Number(c.annualFeeAmount).toLocaleString()}
-                      </Badge>
-                    )}
                   </div>
                   {c.nameBn && <p className="text-xs font-medium text-[var(--tp-ink-muted)]">{c.nameBn}</p>}
                   {c.description && (
@@ -264,7 +260,7 @@ export default function AdminCoursesPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
               <div className="rounded-2xl bg-[var(--tp-surface-subtle)] p-3">
                 <p className="text-[var(--tp-ink-muted)]">Admission Fee</p>
                 <p className="mt-0.5 text-base font-extrabold tabular-nums text-[var(--tp-ink)]">
@@ -277,15 +273,30 @@ export default function AdminCoursesPage() {
                   ৳{Number(c.tuitionFee).toLocaleString()}
                 </p>
               </div>
+              <div className="rounded-2xl bg-[var(--tp-surface-subtle)] p-3 col-span-2 sm:col-span-1">
+                <p className="text-[var(--tp-ink-muted)]">Annual Fee</p>
+                <p className="mt-0.5 text-base font-extrabold tabular-nums text-[var(--tp-ink)]">
+                  {c.annualFeeEnabled ? `৳${Number(c.annualFeeAmount).toLocaleString()}` : '—'}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="rounded-2xl bg-[var(--tp-surface-subtle)] p-3 flex items-center justify-between">
+                <span className="text-[var(--tp-ink-muted)]">Students</span>
+                <span className="text-base font-extrabold tabular-nums text-[var(--tp-ink)]">
+                  {c.studentCount ?? 0}
+                </span>
+              </div>
               <div className="rounded-2xl bg-[var(--tp-surface-subtle)] p-3 flex items-center justify-between">
                 <span className="text-[var(--tp-ink-muted)]">Batches</span>
                 <span className="text-base font-extrabold tabular-nums text-[var(--tp-ink)]">
                   {c.batches.length}
                 </span>
               </div>
-              <div className="rounded-2xl bg-[var(--tp-surface-subtle)] p-3 flex items-center justify-between">
-                <span className="text-[var(--tp-ink-muted)]">Slug</span>
-                <span className="font-mono font-semibold text-[var(--tp-ink)] truncate max-w-[110px]">
+              <div className="rounded-2xl bg-[var(--tp-surface-subtle)] p-3 col-span-2 flex items-center justify-between gap-3">
+                <span className="shrink-0 text-[var(--tp-ink-muted)]">Slug</span>
+                <span className="font-mono font-semibold text-[var(--tp-ink)] break-all text-right">
                   {c.slug}
                 </span>
               </div>

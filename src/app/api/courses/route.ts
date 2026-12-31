@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { batchSchedules, batches, coupons, courses } from '@/db/schema';
+import { batchSchedules, batches, coupons, courses, enrollments } from '@/db/schema';
 import { requireAdmin } from '@/lib/auth/rbac';
 import { courseSchema } from '@/lib/validators/academy';
 import { handleRouteError } from '@/lib/api/errors';
@@ -20,10 +20,24 @@ export async function GET(req: Request) {
 
   const allBatches = await db.select().from(batches);
   const allSchedules = await db.select().from(batchSchedules);
+  const allActiveEnrollments = await db
+    .select({ courseId: enrollments.courseId, studentId: enrollments.studentId })
+    .from(enrollments)
+    .where(eq(enrollments.isActive, true));
   const publicCoupons = await db
     .select()
     .from(coupons)
     .where(eq(coupons.isPublic, true));
+
+  const studentsByCourse = new Map<string, Set<string>>();
+  for (const e of allActiveEnrollments) {
+    let set = studentsByCourse.get(e.courseId);
+    if (!set) {
+      set = new Set<string>();
+      studentsByCourse.set(e.courseId, set);
+    }
+    set.add(e.studentId);
+  }
 
   const enriched = allCourses.map((course) => {
     const courseBatches = allBatches
@@ -43,6 +57,7 @@ export async function GET(req: Request) {
     return {
       ...course,
       batches: courseBatches,
+      studentCount: studentsByCourse.get(course.id)?.size ?? 0,
       publicCoupons: courseCoupons,
     };
   });
