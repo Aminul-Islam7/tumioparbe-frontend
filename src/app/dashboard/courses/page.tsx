@@ -249,20 +249,22 @@ export default function CoursesPage() {
                         <Calendar className="h-3.5 w-3.5" />
                         {locale === 'bn' ? 'ব্যাচসমূহ' : 'Available Batches'} ({course.batches.length})
                       </p>
-                      <div className="max-h-[144px] space-y-2 overflow-y-auto rounded-2xl bg-[var(--tp-surface-subtle)] p-3.5">
-                        {course.batches.map((b) => (
-                          <div key={b.id} className="flex items-start gap-2 text-xs leading-snug">
-                            <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--tp-ink-muted)]" />
-                            <div className="min-w-0">
-                              <span className="font-semibold text-[var(--tp-ink)]">{b.name}</span>
-                              {b.timingDisplay && (
-                                <span className="text-[var(--tp-ink-muted)]">
-                                  : {b.timingDisplay}
-                                </span>
-                              )}
+                      <div className="overflow-hidden rounded-2xl bg-[var(--tp-surface-subtle)] p-2">
+                        <div className="max-h-[128px] space-y-2 overflow-y-auto px-2 py-1.5">
+                          {course.batches.map((b) => (
+                            <div key={b.id} className="flex items-start gap-2 text-xs leading-snug">
+                              <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--tp-ink-muted)]" />
+                              <div className="min-w-0">
+                                <span className="font-semibold text-[var(--tp-ink)]">{b.name}</span>
+                                {b.timingDisplay && (
+                                  <span className="text-[var(--tp-ink-muted)]">
+                                    : {b.timingDisplay}
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          ))}
+                        </div>
                       </div>
                     </div>
                   ) : null}
