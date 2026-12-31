@@ -139,6 +139,26 @@ export function PrintableReceiptModal({
         clonedEl.style.backgroundColor = '#ffffff';
         clonedEl.style.display = 'flex';
         clonedEl.style.flexDirection = 'column';
+
+        // Compensate for html2canvas webfont baseline shift (keeps web view 100% unchanged)
+        const badge = clonedEl.querySelector<HTMLElement>('[data-export="badge"]');
+        if (badge) {
+          badge.style.paddingTop = '1px';
+          badge.style.paddingBottom = '9px';
+        }
+        const brandText = clonedEl.querySelector<HTMLElement>('[data-export="brand-text"]');
+        if (brandText) {
+          brandText.style.transform = 'translateY(-4px)';
+        }
+        const totalBar = clonedEl.querySelector<HTMLElement>('[data-export="total-bar"]');
+        if (totalBar) {
+          totalBar.style.paddingTop = '6px';
+          totalBar.style.paddingBottom = '16px';
+        }
+        clonedEl.querySelectorAll<HTMLElement>('th, td').forEach((cell) => {
+          cell.style.paddingTop = '8px';
+          cell.style.paddingBottom = '14px';
+        });
       },
     });
   };
@@ -303,7 +323,7 @@ export function PrintableReceiptModal({
                     flexShrink: 0,
                   }}
                 />
-                <div style={{ minWidth: 0 }}>
+                <div data-export="brand-text" style={{ minWidth: 0 }}>
                   <div
                     style={{
                       fontSize: '20px',
@@ -355,6 +375,7 @@ export function PrintableReceiptModal({
                 </div>
                 <div style={{ marginTop: '6px' }}>
                   <span
+                    data-export="badge"
                     style={{
                       display: 'inline-block',
                       borderRadius: '9999px',
@@ -627,6 +648,7 @@ export function PrintableReceiptModal({
                   </>
                 )}
                 <div
+                  data-export="total-bar"
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
