@@ -386,7 +386,7 @@ export function PortalShell({
         </main>
 
         {/* Mobile Bottom Bar */}
-        <nav className="fixed bottom-0 left-0 right-0 z-30 flex items-stretch bg-[var(--tp-surface)]/95 px-1 py-1.5 backdrop-blur-xl shadow-[0_-4px_20px_rgba(15,23,42,0.08)] dark:shadow-[0_-4px_24px_rgba(0,0,0,0.5)] lg:hidden">
+        <nav className="fixed bottom-0 left-0 right-0 z-30 flex items-stretch bg-[var(--tp-surface)]/95 p-0 backdrop-blur-xl shadow-[0_-4px_20px_rgba(15,23,42,0.08)] dark:shadow-[0_-4px_24px_rgba(0,0,0,0.5)] lg:hidden">
           {resolvedBottom.map((link) => {
             const active = isLinkActive(link);
             const Icon = link.icon;
@@ -396,7 +396,7 @@ export function PortalShell({
                 key={link.href}
                 href={link.href}
                 className={cn(
-                  'mx-0.5 flex flex-1 flex-col items-center justify-center rounded-xl py-1.5 text-[11px] font-medium transition-colors',
+                  'flex flex-1 flex-col items-center justify-center rounded-none py-2.5 text-[11px] font-medium transition-colors',
                   active ? BOTTOM_ACTIVE[accent] : 'text-[var(--tp-ink-muted)]'
                 )}
               >
