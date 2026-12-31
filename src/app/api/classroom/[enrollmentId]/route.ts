@@ -14,6 +14,7 @@ import {
   resourceStudentSnapshots,
   resources,
   students,
+  users,
 } from '@/db/schema';
 import { requireUser } from '@/lib/auth/rbac';
 import { calculateRenewalPricing, getEnrollmentAccessState } from '@/lib/payments/pricing';
@@ -83,8 +84,18 @@ export async function GET(
   const liveSession = await syncBatchLiveSession(row.batch.id).catch(() => null);
 
   const batchAnnouncements = await db
-    .select()
+    .select({
+      id: announcements.id,
+      courseId: announcements.courseId,
+      batchId: announcements.batchId,
+      title: announcements.title,
+      body: announcements.body,
+      isPinned: announcements.isPinned,
+      createdAt: announcements.createdAt,
+      authorName: users.name,
+    })
     .from(announcements)
+    .leftJoin(users, eq(announcements.createdByUserId, users.id))
     .where(
       and(
         eq(announcements.courseId, row.course.id),

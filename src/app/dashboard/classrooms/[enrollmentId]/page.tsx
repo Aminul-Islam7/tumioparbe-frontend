@@ -61,6 +61,7 @@ interface ClassroomData {
     body: string;
     isPinned: boolean;
     createdAt: string;
+    authorName?: string | null;
   }>;
   resources?: Array<{
     id: string;
@@ -365,8 +366,21 @@ export default function ClassroomDetailPage() {
                       )}
                     </div>
                     <p className="whitespace-pre-wrap text-xs text-muted-foreground">{a.body}</p>
-                    <p className="text-[10px] text-muted-foreground">
-                      {new Date(a.createdAt).toLocaleString()}
+                    <p className="text-[11px] text-muted-foreground">
+                      {a.authorName ? (
+                        <>
+                          {locale === 'bn' ? 'পোস্ট করেছেন' : 'Posted by'}{' '}
+                          <span className="font-semibold text-foreground">{a.authorName}</span> •{' '}
+                        </>
+                      ) : null}
+                      {new Date(a.createdAt).toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-US', {
+                        timeZone: 'Asia/Dhaka',
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      })}
                     </p>
                   </CardContent>
                 </Card>
@@ -386,25 +400,58 @@ export default function ClassroomDetailPage() {
                     No attendance records yet.
                   </p>
                 ) : (
-                  data.attendance.map((att) => (
-                    <div
-                      key={att.id}
-                      className="flex items-center justify-between text-xs border-b border-border/60 pb-2 last:border-0 last:pb-0"
-                    >
-                      <span>{att.sessionDate}</span>
-                      <Badge
-                        variant={
-                          att.status === 'present'
-                            ? 'live'
-                            : att.status === 'late'
-                              ? 'warning'
-                              : 'secondary'
-                        }
+                  data.attendance.map((att) => {
+                    const dateLabel = (() => {
+                      const d = new Date(`${att.sessionDate}T00:00:00+06:00`);
+                      if (Number.isNaN(d.getTime())) return att.sessionDate;
+                      return d.toLocaleDateString(locale === 'bn' ? 'bn-BD' : 'en-US', {
+                        timeZone: 'Asia/Dhaka',
+                        weekday: 'short',
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric',
+                      });
+                    })();
+                    const joinedLabel = att.firstJoinedAt
+                      ? new Date(att.firstJoinedAt).toLocaleTimeString(
+                          locale === 'bn' ? 'bn-BD' : 'en-US',
+                          {
+                            timeZone: 'Asia/Dhaka',
+                            hour: 'numeric',
+                            minute: '2-digit',
+                          }
+                        )
+                      : null;
+
+                    return (
+                      <div
+                        key={att.id}
+                        className="flex items-center justify-between gap-2 text-xs border-b border-border/60 pb-2 last:border-0 last:pb-0"
                       >
-                        {att.status}
-                      </Badge>
-                    </div>
-                  ))
+                        <div>
+                          <p className="font-semibold text-foreground">{dateLabel}</p>
+                          {joinedLabel && (
+                            <p className="text-[11px] text-muted-foreground">
+                              {locale === 'bn'
+                                ? `যোগদান: ${joinedLabel}`
+                                : `Joined at ${joinedLabel}`}
+                            </p>
+                          )}
+                        </div>
+                        <Badge
+                          variant={
+                            att.status === 'present'
+                              ? 'live'
+                              : att.status === 'late'
+                                ? 'warning'
+                                : 'secondary'
+                          }
+                        >
+                          {att.status}
+                        </Badge>
+                      </div>
+                    );
+                  })
                 )}
               </CardContent>
             </Card>
