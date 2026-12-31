@@ -32,13 +32,15 @@ export function DialogContent({
 }) {
   return (
     <BaseDialog.Portal>
-      <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs transition-opacity duration-300 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0" />
+      <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs transition-opacity duration-250 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0" />
       <BaseDialog.Popup
         className={cn(
-          'fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-3xl bg-[var(--tp-surface)] text-[var(--tp-ink)] shadow-[0_-12px_48px_rgba(15,23,42,0.22)] ring-1 ring-black/5 dark:shadow-[0_-16px_56px_rgba(0,0,0,0.65)] dark:ring-white/10',
+          'fixed z-50 flex w-full max-w-lg flex-col bg-[var(--tp-surface)] text-[var(--tp-ink)] shadow-2xl ring-1 ring-black/5 dark:shadow-[0_16px_56px_rgba(0,0,0,0.65)] dark:ring-white/10',
           className,
-          // Enforce bottom-docked sheet layout, internal scroll container, and slide transition everywhere
-          'top-auto bottom-0 left-0 right-0 translate-x-0 translate-y-0 overflow-hidden rounded-t-3xl rounded-b-none p-0 transition-transform duration-300 ease-out data-[starting-style]:translate-y-full data-[ending-style]:translate-y-full sm:left-1/2 sm:right-auto sm:w-[94vw] sm:-translate-x-1/2'
+          // Mobile: bottom-docked sheet sliding up/down. Desktop (sm+): centered modal with subtle scale/fade.
+          'overflow-hidden p-0 transition-all duration-300 ease-out',
+          'inset-x-0 bottom-0 top-auto max-h-[90dvh] rounded-t-3xl rounded-b-none translate-x-0 translate-y-0 data-[starting-style]:translate-y-full data-[ending-style]:translate-y-full',
+          'sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[88dvh] sm:w-[94vw] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:data-[starting-style]:translate-y-[-48%] sm:data-[starting-style]:scale-95 sm:data-[starting-style]:opacity-0 sm:data-[ending-style]:translate-y-[-48%] sm:data-[ending-style]:scale-95 sm:data-[ending-style]:opacity-0'
         )}
       >
         {showClose && (
@@ -50,7 +52,7 @@ export function DialogContent({
             <span className="sr-only">Close</span>
           </BaseDialog.Close>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-6">
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-0">
           {children}
         </div>
       </BaseDialog.Popup>
@@ -87,7 +89,7 @@ export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLD
   return (
     <div
       className={cn(
-        'sticky bottom-0 z-10 -mx-6 -mb-6 mt-5 flex flex-col-reverse gap-2 border-t border-black/6 bg-[var(--tp-surface)]/95 px-6 py-4 backdrop-blur-md sm:flex-row sm:justify-end dark:border-white/10',
+        'sticky bottom-0 z-10 -mx-6 mt-5 flex flex-col-reverse gap-2 border-t border-black/6 bg-[var(--tp-surface)] px-6 py-4 sm:flex-row sm:justify-end dark:border-white/10',
         className
       )}
       {...props}

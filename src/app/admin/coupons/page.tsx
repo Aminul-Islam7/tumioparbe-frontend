@@ -188,13 +188,13 @@ export default function AdminCouponsPage() {
           <div
             key={c.id}
             className={cn(
-              'flex flex-col gap-4 rounded-3xl bg-[var(--tp-coupon-soft)] p-5 shadow-[var(--tp-shadow-card)] ring-1 ring-amber-500/25 transition-opacity',
+              'flex flex-col gap-4 rounded-3xl bg-[var(--tp-coupon-soft)] p-5 shadow-[var(--tp-shadow-card)] ring-1 ring-[#9A3412]/20 transition-opacity',
               !c.isActive && 'opacity-70'
             )}
           >
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1.5">
-                <span className="inline-block rounded-lg bg-amber-500/20 px-2.5 py-0.5 font-mono text-sm font-extrabold text-amber-800 dark:text-amber-300">
+                <span className="inline-block rounded-lg bg-[#9A3412]/15 px-2.5 py-0.5 font-mono text-sm font-extrabold text-[#7C2D12] dark:bg-[#FDBA74]/15 dark:text-[#FDBA74]">
                   {c.code}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -260,7 +260,7 @@ export default function AdminCouponsPage() {
               </div>
             </div>
 
-            <div className="mt-auto flex items-center justify-between gap-2 border-t border-amber-500/20 pt-2 text-[11px] text-[var(--tp-ink-muted)]">
+            <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#9A3412]/15 pt-2 text-[11px] text-[var(--tp-ink-muted)]">
               <span className="inline-flex shrink-0 items-center gap-1">
                 <Calendar className="h-3 w-3" />
                 {c.expiresAt ? new Date(c.expiresAt).toLocaleDateString() : 'No Expiry'}
@@ -277,7 +277,7 @@ export default function AdminCouponsPage() {
       <button
         type="button"
         onClick={openCreateModal}
-        className="flex min-h-[210px] flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-amber-400/50 bg-[var(--tp-surface)]/60 p-8 text-center transition-colors hover:border-amber-500 hover:bg-[var(--tp-coupon-soft)]"
+        className="flex min-h-[210px] flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-[#9A3412]/40 bg-[var(--tp-surface)]/60 p-8 text-center transition-colors hover:border-[#9A3412] hover:bg-[var(--tp-coupon-soft)]"
       >
         <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--tp-coupon-soft)] text-[var(--tp-coupon-accent)]">
           <Plus className="h-5 w-5" />
@@ -420,7 +420,7 @@ export default function AdminCouponsPage() {
               </Button>
               <Button
                 type="submit"
-                className="rounded-full bg-amber-600 font-bold text-white shadow-md shadow-amber-500/25 hover:bg-amber-700"
+                className="rounded-full bg-[#9A3412] font-bold text-white shadow-md shadow-[#9A3412]/25 hover:bg-[#7C2D12]"
               >
                 {editingId ? 'Update Coupon' : 'Save Coupon'}
               </Button>
