@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Check,
   File as FileIcon,
@@ -104,6 +105,8 @@ export function PublishResourceForm({
   courses: ResourceCourseOption[];
   onPublished: () => void;
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const [courseId, setCourseId] = useState('');
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
@@ -403,10 +406,8 @@ export function PublishResourceForm({
         return;
       }
 
-      setFeedback({
-        type: 'success',
-        message: `Resource published with ${attachments.length} attachment${attachments.length === 1 ? '' : 's'}.`,
-      });
+      const created = await res.json().catch(() => null);
+      const createdId = created?.resource?.id;
       setTitle('');
       setDesc('');
       setExternalUrl('');
@@ -414,6 +415,15 @@ export function PublishResourceForm({
       setSelectedStudentIds([]);
       clearAllFiles();
       onPublished();
+      if (createdId) {
+        const base = pathname?.startsWith('/admin') ? '/admin/resources' : '/teacher/resources';
+        router.push(`${base}/${createdId}`);
+      } else {
+        setFeedback({
+          type: 'success',
+          message: `Resource published with ${attachments.length} attachment${attachments.length === 1 ? '' : 's'}.`,
+        });
+      }
     } finally {
       setUploading(false);
       setUploadStatus(null);
