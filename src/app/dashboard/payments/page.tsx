@@ -126,9 +126,10 @@ export default function PaymentsPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-sm font-bold">{p.receiptNumber}</span>
                       <Badge
+                        className="capitalize"
                         variant={
                           p.status === 'completed'
-                            ? 'live'
+                            ? 'success'
                             : p.status === 'initiated'
                               ? 'warning'
                               : 'destructive'

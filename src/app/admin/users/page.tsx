@@ -203,15 +203,16 @@ export default function AdminUsersPage() {
                     </td>
                     <td className="px-5 py-3.5">
                       <Badge
+                        className="capitalize"
                         variant={
                           u.role === 'admin'
-                            ? 'warning'
+                            ? 'default'
                             : u.role === 'teacher'
-                              ? 'course'
-                              : 'secondary'
+                              ? 'resource'
+                              : 'course'
                         }
                       >
-                        {u.role === 'admin' && <Shield className="mr-1 h-3 w-3" />}
+                        {u.role === 'admin' && <Shield className="h-3 w-3" />}
                         {u.role}
                       </Badge>
                     </td>

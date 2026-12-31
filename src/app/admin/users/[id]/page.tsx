@@ -276,15 +276,16 @@ export default function AdminUserDetailPage() {
           <div className="flex items-center gap-2">
             <h2 className="text-2xl font-extrabold text-[var(--tp-ink)]">{data.user.name}</h2>
             <Badge
+              className="capitalize"
               variant={
                 data.user.role === 'admin'
-                  ? 'warning'
+                  ? 'default'
                   : data.user.role === 'teacher'
-                    ? 'course'
-                    : 'secondary'
+                    ? 'resource'
+                    : 'course'
               }
             >
-              {data.user.role === 'admin' && <Shield className="mr-1 h-3 w-3" />}
+              {data.user.role === 'admin' && <Shield className="h-3 w-3" />}
               {data.user.role}
             </Badge>
           </div>

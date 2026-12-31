@@ -193,7 +193,16 @@ export default function AdminPaymentsPage() {
                     ৳{Number(p.totalAmount).toLocaleString()}
                   </td>
                   <td className="px-5 py-3.5">
-                    <Badge variant={p.status === 'completed' ? 'live' : p.status === 'initiated' ? 'warning' : 'destructive'}>
+                    <Badge
+                      className="capitalize"
+                      variant={
+                        p.status === 'completed'
+                          ? 'success'
+                          : p.status === 'initiated'
+                            ? 'warning'
+                            : 'destructive'
+                      }
+                    >
                       {p.status}
                     </Badge>
                   </td>
@@ -232,7 +241,18 @@ export default function AdminPaymentsPage() {
                 </div>
                 <div>
                   <p className="text-[var(--tp-ink-muted)]">Status</p>
-                  <Badge variant={detailTarget.status === 'completed' ? 'live' : 'warning'}>{detailTarget.status}</Badge>
+                  <Badge
+                    className="capitalize"
+                    variant={
+                      detailTarget.status === 'completed'
+                        ? 'success'
+                        : detailTarget.status === 'initiated'
+                          ? 'warning'
+                          : 'destructive'
+                    }
+                  >
+                    {detailTarget.status}
+                  </Badge>
                 </div>
               </div>
 

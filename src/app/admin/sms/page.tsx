@@ -257,7 +257,9 @@ export default function AdminSmsPage() {
                     </div>
                     <p className="whitespace-pre-wrap text-[var(--tp-ink-muted)]">{l.message}</p>
                   </div>
-                  <Badge variant={l.status === 'sent' ? 'live' : 'secondary'}>{l.status}</Badge>
+                  <Badge className="capitalize" variant={l.status === 'sent' ? 'success' : 'secondary'}>
+                    {l.status}
+                  </Badge>
                 </div>
               ))
             )}

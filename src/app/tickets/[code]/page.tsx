@@ -68,8 +68,8 @@ export default function TicketPage() {
           <h1 className="mt-1 text-xl font-extrabold">{ticket.eventTitle}</h1>
         </div>
         <CardHeader className="items-center text-center">
-          <Badge variant={ticket.status === 'confirmed' ? 'live' : 'warning'}>
-            <CheckCircle2 className="mr-1 h-3 w-3" /> {ticket.status.toUpperCase()}
+          <Badge className="capitalize" variant={ticket.status === 'confirmed' ? 'success' : 'warning'}>
+            <CheckCircle2 className="h-3 w-3" /> {ticket.status}
           </Badge>
           {qrDataUrl && (
             /* eslint-disable-next-line @next/next/no-img-element */
