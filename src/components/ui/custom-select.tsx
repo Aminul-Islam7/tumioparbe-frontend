@@ -202,7 +202,7 @@ export function CustomSelect({
           <ul
             id={listboxId}
             role="listbox"
-            className="max-h-60 overflow-y-auto py-0.5 scrollbar-thin"
+            className="m-0 max-h-60 list-none overflow-y-auto p-0 py-0.5 pl-0 scrollbar-thin"
           >
             {filtered.length === 0 ? (
               <li className="px-3 py-4 text-center text-xs text-[var(--tp-ink-muted)]">
