@@ -2,7 +2,6 @@
 
 import React, { useRef, useState } from 'react';
 import {
-  CheckCircle2,
   Download,
   Image as ImageIcon,
   Loader2,
@@ -55,8 +54,12 @@ function sanitizeClonedStyles(clonedDoc: Document) {
       styleEl.textContent = styleEl.textContent.replace(unsupportedFn, '#e2e8f0');
     }
   });
+  // Only remove app/Tailwind stylesheets (keep Google Fonts so text kerning stays crisp)
   clonedDoc.querySelectorAll('link[rel="stylesheet"]').forEach((link) => {
-    link.remove();
+    const href = link.getAttribute('href') || '';
+    if (!href.includes('fonts.googleapis.com')) {
+      link.remove();
+    }
   });
 }
 
@@ -201,77 +204,87 @@ export function PrintableReceiptModal({
             fontFamily: '"Anek Bangla", "Plus Jakarta Sans", system-ui, sans-serif',
           }}
         >
-          {/* Brand Header */}
-          <div
+          {/* Brand Header (table layout for pixel-perfect html2canvas vertical alignment) */}
+          <table
             style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-              gap: '16px',
+              width: '100%',
+              borderCollapse: 'collapse',
               borderBottom: '1px solid #e2e8f0',
-              paddingBottom: '16px',
+              marginBottom: '16px',
             }}
           >
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/logo.png"
-                  alt="Tumio Parbe"
-                  width={36}
-                  height={36}
-                  crossOrigin="anonymous"
-                  style={{ width: '36px', height: '36px', objectFit: 'contain' }}
-                />
-                <span
-                  style={{
-                    fontSize: '18px',
-                    fontWeight: 800,
-                    letterSpacing: '-0.02em',
-                    color: '#0f172a',
-                  }}
-                >
-                  Tumio Parbe
-                </span>
-              </div>
-              <p style={{ marginTop: '4px', fontSize: '12px', color: '#64748b' }}>
-                Official Payment Receipt • WhatsApp: +880 1841-257770
-              </p>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  borderRadius: '9999px',
-                  backgroundColor: '#d1fae5',
-                  color: '#065f46',
-                  padding: '2px 10px',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                }}
-              >
-                <CheckCircle2 style={{ width: '13px', height: '13px' }} />
-                {payment.status.toUpperCase()}
-              </span>
-              <p
-                style={{
-                  marginTop: '4px',
-                  fontFamily: 'monospace',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  color: '#334155',
-                }}
-              >
-                {payment.receiptNumber}
-              </p>
-              <p style={{ fontSize: '11px', color: '#64748b' }}>
-                {new Date(payment.createdAt).toLocaleString()}
-              </p>
-            </div>
-          </div>
+            <tbody>
+              <tr>
+                <td style={{ verticalAlign: 'top', paddingBottom: '16px' }}>
+                  <table style={{ borderCollapse: 'collapse' }}>
+                    <tbody>
+                      <tr>
+                        <td style={{ verticalAlign: 'middle', paddingRight: '10px' }}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src="/logo.png"
+                            alt="Tumio Parbe"
+                            width={38}
+                            height={38}
+                            crossOrigin="anonymous"
+                            style={{ display: 'block', width: '38px', height: '38px', objectFit: 'contain' }}
+                          />
+                        </td>
+                        <td style={{ verticalAlign: 'middle' }}>
+                          <span
+                            style={{
+                              fontSize: '19px',
+                              fontWeight: 800,
+                              lineHeight: '1.2',
+                              letterSpacing: '-0.02em',
+                              color: '#0f172a',
+                            }}
+                          >
+                            Tumio Parbe
+                          </span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <p style={{ margin: '6px 0 0 0', fontSize: '12px', lineHeight: '1.4', color: '#64748b' }}>
+                    Official Payment Receipt • WhatsApp: +880 1841-257770
+                  </p>
+                </td>
+                <td style={{ verticalAlign: 'top', textAlign: 'right', paddingBottom: '16px' }}>
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      borderRadius: '9999px',
+                      backgroundColor: '#d1fae5',
+                      color: '#065f46',
+                      padding: '5px 12px',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      lineHeight: '1.1',
+                      verticalAlign: 'middle',
+                    }}
+                  >
+                    {payment.status.charAt(0).toUpperCase() + payment.status.slice(1)}
+                  </span>
+                  <p
+                    style={{
+                      margin: '6px 0 2px 0',
+                      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      lineHeight: '1.3',
+                      color: '#334155',
+                    }}
+                  >
+                    {payment.receiptNumber}
+                  </p>
+                  <p style={{ margin: 0, fontSize: '11px', lineHeight: '1.3', color: '#64748b' }}>
+                    {new Date(payment.createdAt).toLocaleString()}
+                  </p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
 
           {/* Info Grid */}
           <div
@@ -359,11 +372,11 @@ export function PrintableReceiptModal({
               border: '1px solid #e2e8f0',
             }}
           >
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12px' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12px', lineHeight: '1.4' }}>
               <thead style={{ backgroundColor: '#f1f5f9', color: '#475569' }}>
                 <tr>
-                  <th style={{ padding: '8px 12px', fontWeight: 600 }}>Description</th>
-                  <th style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 600 }}>
+                  <th style={{ padding: '10px 14px', fontWeight: 700, verticalAlign: 'middle' }}>Description</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 700, verticalAlign: 'middle' }}>
                     Amount (BDT)
                   </th>
                 </tr>
@@ -371,15 +384,16 @@ export function PrintableReceiptModal({
               <tbody>
                 {rows.map((item) => (
                   <tr key={item.id} style={{ borderTop: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '10px 12px', color: '#1e293b' }}>
+                    <td style={{ padding: '11px 14px', color: '#1e293b', verticalAlign: 'middle' }}>
                       {locale === 'bn' && item.labelBn ? item.labelBn : item.label}
                     </td>
                     <td
                       style={{
-                        padding: '10px 12px',
+                        padding: '11px 14px',
                         textAlign: 'right',
-                        fontFamily: 'monospace',
-                        fontWeight: 500,
+                        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                        fontWeight: 600,
+                        verticalAlign: 'middle',
                         color: Number(item.amount) < 0 ? '#059669' : '#0f172a',
                       }}
                     >
@@ -392,13 +406,14 @@ export function PrintableReceiptModal({
               </tbody>
               <tfoot style={{ backgroundColor: '#f8fafc', fontWeight: 700, color: '#0f172a' }}>
                 <tr style={{ borderTop: '1px solid #e2e8f0' }}>
-                  <td style={{ padding: '10px 12px', fontSize: '14px' }}>Total Paid</td>
+                  <td style={{ padding: '12px 14px', fontSize: '14px', verticalAlign: 'middle' }}>Total Paid</td>
                   <td
                     style={{
-                      padding: '10px 12px',
+                      padding: '12px 14px',
                       textAlign: 'right',
-                      fontFamily: 'monospace',
+                      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
                       fontSize: '14px',
+                      verticalAlign: 'middle',
                     }}
                   >
                     ৳{Number(payment.totalAmount).toFixed(2)}
