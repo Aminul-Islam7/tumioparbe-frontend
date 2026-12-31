@@ -103,7 +103,7 @@ export function PublishResourceForm({
   const [desc, setDesc] = useState('');
   const [targetType, setTargetType] = useState<'course' | 'batch'>('batch');
   const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
-  const [scopeMode, setScopeMode] = useState<'dynamic_all' | 'snapshot_current'>('dynamic_all');
+  const [scopeMode, setScopeMode] = useState<'dynamic_all' | 'snapshot_current'>('snapshot_current');
   const [files, setFiles] = useState<SelectedFileItem[]>([]);
   const [previewTarget, setPreviewTarget] = useState<SelectedFileItem | null>(null);
   const [externalUrl, setExternalUrl] = useState('');
@@ -465,61 +465,16 @@ export function PublishResourceForm({
             )}
           </div>
 
-          <div className="space-y-2 border-t border-black/6 pt-4 dark:border-white/10">
-            <Label className="text-xs font-bold uppercase tracking-wide text-[var(--tp-ink-muted)]">
-              Who gets access
-            </Label>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => setScopeMode('dynamic_all')}
-                className={cn(
-                  'flex items-center gap-2.5 rounded-2xl px-4 py-3 text-left text-xs font-semibold transition-all ring-1',
-                  scopeMode === 'dynamic_all'
-                    ? 'bg-[var(--tp-surface)] text-[var(--tp-ink)] ring-[var(--tp-cta)]/60 shadow-xs'
-                    : 'bg-[var(--tp-surface)]/50 text-[var(--tp-ink-muted)] ring-transparent hover:bg-[var(--tp-surface)]'
-                )}
-              >
-                <span
-                  className={cn(
-                    'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2',
-                    scopeMode === 'dynamic_all'
-                      ? 'border-[var(--tp-cta)]'
-                      : 'border-slate-300 dark:border-slate-600'
-                  )}
-                >
-                  {scopeMode === 'dynamic_all' && (
-                    <span className="h-2 w-2 rounded-full bg-[var(--tp-cta)]" />
-                  )}
-                </span>
-                <span>Current and future students</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setScopeMode('snapshot_current')}
-                className={cn(
-                  'flex items-center gap-2.5 rounded-2xl px-4 py-3 text-left text-xs font-semibold transition-all ring-1',
-                  scopeMode === 'snapshot_current'
-                    ? 'bg-[var(--tp-surface)] text-[var(--tp-ink)] ring-[var(--tp-cta)]/60 shadow-xs'
-                    : 'bg-[var(--tp-surface)]/50 text-[var(--tp-ink-muted)] ring-transparent hover:bg-[var(--tp-surface)]'
-                )}
-              >
-                <span
-                  className={cn(
-                    'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2',
-                    scopeMode === 'snapshot_current'
-                      ? 'border-[var(--tp-cta)]'
-                      : 'border-slate-300 dark:border-slate-600'
-                  )}
-                >
-                  {scopeMode === 'snapshot_current' && (
-                    <span className="h-2 w-2 rounded-full bg-[var(--tp-cta)]" />
-                  )}
-                </span>
-                <span>Currently enrolled students only</span>
-              </button>
-            </div>
+          <div className="flex items-center justify-between gap-3 border-t border-black/6 pt-4 dark:border-white/10">
+            <span className="text-sm font-semibold text-[var(--tp-ink)]">
+              Also give access to future students
+            </span>
+            <Switch
+              checked={scopeMode === 'dynamic_all'}
+              onCheckedChange={(checked) =>
+                setScopeMode(checked ? 'dynamic_all' : 'snapshot_current')
+              }
+            />
           </div>
         </div>
 
