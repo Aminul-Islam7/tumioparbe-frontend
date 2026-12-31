@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { CreditCard, Loader2, Tag, UserPlus, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useI18n } from '@/i18n/provider';
+import { BkashIcon } from '@/components/shared/bkash-icon';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { CustomSelect } from '@/components/ui/custom-select';
@@ -319,7 +320,7 @@ function EnrollCheckoutInner() {
           )}
 
           <Button
-            className="w-full"
+            className="w-full bg-[#E2136E] text-white shadow-md shadow-[#E2136E]/25 hover:bg-[#C61060]"
             size="lg"
             onClick={handlePay}
             disabled={
@@ -331,8 +332,10 @@ function EnrollCheckoutInner() {
           >
             {submitting ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
+            ) : breakdown?.total === 0 ? (
               <CreditCard className="mr-2 h-4 w-4" />
+            ) : (
+              <BkashIcon className="mr-2 h-5 w-5" />
             )}
             {breakdown?.total === 0 ? t.common.confirm : t.dashboard.payWithBkash}
           </Button>

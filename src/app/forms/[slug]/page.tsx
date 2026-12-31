@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { Calendar, CheckCircle2, Loader2, MapPin, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { useI18n } from '@/i18n/provider';
+import { BkashIcon } from '@/components/shared/bkash-icon';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -232,9 +233,20 @@ export default function DynamicFormPage() {
               );
             })}
 
-            <Button type="submit" className="w-full" size="lg" disabled={submitting}>
+            <Button
+              type="submit"
+              className={
+                form.isPaid && Number(form.feeAmount) > 0
+                  ? 'w-full bg-[#E2136E] text-white shadow-md shadow-[#E2136E]/25 hover:bg-[#C61060]'
+                  : 'w-full'
+              }
+              size="lg"
+              disabled={submitting}
+            >
               {submitting ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : form.isPaid && Number(form.feeAmount) > 0 ? (
+                <BkashIcon className="mr-2 h-5 w-5" />
               ) : (
                 <Send className="mr-2 h-4 w-4" />
               )}

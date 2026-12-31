@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Award, CheckCircle2, CreditCard, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useI18n } from '@/i18n/provider';
+import { BkashIcon } from '@/components/shared/bkash-icon';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -126,14 +127,14 @@ export default function MembershipsPage() {
                 </CardContent>
                 <CardFooter>
                   <Button
-                    className="w-full"
+                    className="w-full bg-[#E2136E] text-white shadow-md shadow-[#E2136E]/25 hover:bg-[#C61060]"
                     onClick={() => handleSubscribe(plan.id)}
                     disabled={payingPlanId === plan.id}
                   >
                     {payingPlanId === plan.id ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
-                      <CreditCard className="mr-2 h-4 w-4" />
+                      <BkashIcon className="mr-2 h-5 w-5" />
                     )}
                     {activeSub ? t.dashboard.renewNow : t.dashboard.payWithBkash}
                   </Button>

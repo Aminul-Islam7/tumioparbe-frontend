@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { CreditCard, Receipt, RefreshCw, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useI18n } from '@/i18n/provider';
+import { BkashIcon } from '@/components/shared/bkash-icon';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -212,8 +213,12 @@ export default function PaymentsPage() {
             <Button variant="outline" onClick={() => setCustomOpen(false)}>
               {t.common.cancel}
             </Button>
-            <Button onClick={handleCustomPay} disabled={payingCustom}>
-              <CreditCard className="mr-1.5 h-4 w-4" />
+            <Button
+              className="bg-[#E2136E] text-white shadow-md shadow-[#E2136E]/25 hover:bg-[#C61060]"
+              onClick={handleCustomPay}
+              disabled={payingCustom}
+            >
+              <BkashIcon className="mr-1.5 h-5 w-5" />
               {t.dashboard.payWithBkash}
             </Button>
           </DialogFooter>
