@@ -42,6 +42,7 @@ function AdminSettingsInner() {
   const [smsEnabled, setSmsEnabled] = useState(true);
   const [smsRateBdt, setSmsRateBdt] = useState('0.36');
   const [defaultMaxDevices, setDefaultMaxDevices] = useState('2');
+  const [maxResourceUploadSizeMb, setMaxResourceUploadSizeMb] = useState('5');
   const [metaPixelId, setMetaPixelId] = useState('');
   const [gaId, setGaId] = useState('');
 
@@ -98,6 +99,7 @@ function AdminSettingsInner() {
           setSmsEnabled(Boolean(d.settings.smsEnabled));
           setSmsRateBdt(String(d.settings.smsRateBdt || '0.36'));
           setDefaultMaxDevices(String(d.settings.defaultMaxDevices || 2));
+          setMaxResourceUploadSizeMb(String(d.settings.maxResourceUploadSizeMb ?? 5));
           setMetaPixelId(d.settings.metaPixelId || '');
           setGaId(d.settings.googleAnalyticsId || '');
         }
@@ -117,6 +119,7 @@ function AdminSettingsInner() {
         smsEnabled,
         smsRateBdt: Number(smsRateBdt),
         defaultMaxDevices: Number(defaultMaxDevices),
+        maxResourceUploadSizeMb: Number(maxResourceUploadSizeMb),
         metaPixelId: metaPixelId || null,
         googleAnalyticsId: gaId || null,
       }),
@@ -356,6 +359,19 @@ function AdminSettingsInner() {
                   onChange={(e) => setDefaultMaxDevices(e.target.value)}
                 />
               </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Max Resource File Size (MB)</Label>
+              <Input
+                type="number"
+                min={1}
+                max={200}
+                value={maxResourceUploadSizeMb}
+                onChange={(e) => setMaxResourceUploadSizeMb(e.target.value)}
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Default upload size limit per file for teacher/admin resources.
+              </p>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">

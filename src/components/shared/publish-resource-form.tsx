@@ -110,7 +110,18 @@ export function PublishResourceForm({
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
+  const [maxUploadMb, setMaxUploadMb] = useState<number>(5);
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
+
+  useEffect(() => {
+    fetch('/api/admin/settings')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const val = Number(d?.settings?.maxResourceUploadSizeMb);
+        if (Number.isFinite(val) && val > 0) setMaxUploadMb(val);
+      })
+      .catch(() => {});
+  }, []);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const filesRef = useRef<SelectedFileItem[]>([]);
@@ -131,26 +142,46 @@ export function PublishResourceForm({
     const arr = Array.from(incoming);
     if (arr.length === 0) return;
 
-    const added: SelectedFileItem[] = arr.map((file) => {
-      const mediaType = detectMediaType(file);
-      const previewUrl =
-        mediaType === 'image' ||
-        mediaType === 'audio' ||
-        mediaType === 'video' ||
-        mediaType === 'pdf'
-          ? URL.createObjectURL(file)
-          : null;
-      return {
-        id: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2)}`,
-        file,
-        mediaType,
-        previewUrl,
-        allowDownload: false,
-      };
-    });
+    const maxBytes = maxUploadMb * 1024 * 1024;
+    const rejected: string[] = [];
+    const accepted: File[] = [];
+    for (const f of arr) {
+      if (f.size > maxBytes) {
+        rejected.push(`${f.name} (${formatBytes(f.size)})`);
+      } else {
+        accepted.push(f);
+      }
+    }
 
-    setFiles((prev) => [...prev, ...added]);
-    setFeedback(null);
+    if (accepted.length > 0) {
+      const added: SelectedFileItem[] = accepted.map((file) => {
+        const mediaType = detectMediaType(file);
+        const previewUrl =
+          mediaType === 'image' ||
+          mediaType === 'audio' ||
+          mediaType === 'video' ||
+          mediaType === 'pdf'
+            ? URL.createObjectURL(file)
+            : null;
+        return {
+          id: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2)}`,
+          file,
+          mediaType,
+          previewUrl,
+          allowDownload: false,
+        };
+      });
+      setFiles((prev) => [...prev, ...added]);
+    }
+
+    if (rejected.length > 0) {
+      setFeedback({
+        type: 'error',
+        message: `Exceeds ${maxUploadMb} MB limit: ${rejected.join(', ')}.`,
+      });
+    } else {
+      setFeedback(null);
+    }
   };
 
   const removeFile = (id: string) => {
@@ -227,6 +258,7 @@ export function PublishResourceForm({
           body: JSON.stringify({
             fileName: item.file.name,
             contentType: item.file.type || 'application/octet-stream',
+            fileSizeBytes: item.file.size,
             folder: 'resources',
           }),
         });
@@ -550,7 +582,7 @@ export function PublishResourceForm({
                 </span>
               </p>
               <p className="mt-0.5 text-xs text-[var(--tp-ink-muted)]">
-                Audio, video, PDF, or images — multiple files supported, type auto-detected
+                Audio, video, PDF, or images — multiple files supported, max {maxUploadMb} MB each
               </p>
             </div>
           </div>

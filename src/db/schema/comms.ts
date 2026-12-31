@@ -102,6 +102,7 @@ export const systemSettings = pgTable('system_settings', {
     smsEnabled: boolean('sms_enabled').notNull().default(true),
     smsRateBdt: numeric('sms_rate_bdt', { precision: 5, scale: 2 }).notNull().default('0.36'),
     defaultMaxDevices: integer('default_max_devices').notNull().default(2),
+    maxResourceUploadSizeMb: integer('max_resource_upload_size_mb').notNull().default(5),
     metaPixelId: text('meta_pixel_id'),
     googleAnalyticsId: text('google_analytics_id'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

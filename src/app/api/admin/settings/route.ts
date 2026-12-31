@@ -13,6 +13,7 @@ const settingsSchema = z.object({
   smsEnabled: z.boolean().optional(),
   smsRateBdt: z.coerce.number().min(0).max(10).optional(),
   defaultMaxDevices: z.coerce.number().int().min(1).max(20).optional(),
+  maxResourceUploadSizeMb: z.coerce.number().int().min(1).max(200).optional(),
   metaPixelId: z.string().trim().max(60).nullable().optional(),
   googleAnalyticsId: z.string().trim().max(60).nullable().optional(),
 });
@@ -37,6 +38,9 @@ export async function PATCH(req: Request) {
     if (data.smsEnabled !== undefined) update.smsEnabled = data.smsEnabled;
     if (data.smsRateBdt !== undefined) update.smsRateBdt = data.smsRateBdt.toFixed(2);
     if (data.defaultMaxDevices !== undefined) update.defaultMaxDevices = data.defaultMaxDevices;
+    if (data.maxResourceUploadSizeMb !== undefined) {
+      update.maxResourceUploadSizeMb = data.maxResourceUploadSizeMb;
+    }
     if (data.metaPixelId !== undefined) update.metaPixelId = data.metaPixelId || null;
     if (data.googleAnalyticsId !== undefined) update.googleAnalyticsId = data.googleAnalyticsId || null;
 
