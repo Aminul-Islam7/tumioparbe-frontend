@@ -2,9 +2,9 @@
 
 import React, { useMemo, useState } from 'react';
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
   XAxis,
   YAxis,
 } from 'recharts';
@@ -72,8 +72,12 @@ export function AdminAnalyticsCharts({ data }: { data: MonthlyMetric[] }) {
   );
 
   const summary = useMemo(() => {
-    const sum = (key: keyof Pick<MonthlyMetric, 'revenue' | 'paymentsCount' | 'newEnrollments' | 'newUsers' | 'newStudents'>) =>
-      visible.reduce((acc, row) => acc + row[key], 0);
+    const sum = (
+      key: keyof Pick<
+        MonthlyMetric,
+        'revenue' | 'paymentsCount' | 'newEnrollments' | 'newUsers' | 'newStudents'
+      >
+    ) => visible.reduce((acc, row) => acc + row[key], 0);
 
     const last = data[data.length - 1];
     const prev = data[data.length - 2];
@@ -133,9 +137,14 @@ export function AdminAnalyticsCharts({ data }: { data: MonthlyMetric[] }) {
     },
   };
 
-  const rangeLabel = range === '6m'
-    ? locale === 'bn' ? 'গত ৬ মাস' : 'Last 6 months'
-    : locale === 'bn' ? 'গত ১২ মাস' : 'Last 12 months';
+  const rangeLabel =
+    range === '6m'
+      ? locale === 'bn'
+        ? 'গত ৬ মাস'
+        : 'Last 6 months'
+      : locale === 'bn'
+        ? 'গত ১২ মাস'
+        : 'Last 12 months';
 
   return (
     <section className="space-y-4">
@@ -182,7 +191,13 @@ export function AdminAnalyticsCharts({ data }: { data: MonthlyMetric[] }) {
           </div>
 
           <ChartContainer config={revenueConfig} className="h-[240px] w-full aspect-auto">
-            <LineChart data={visible} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+            <AreaChart data={visible} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id="fillRevenue" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#10B981" stopOpacity={0.34} />
+                  <stop offset="95%" stopColor="#10B981" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis
                 dataKey="label"
@@ -197,7 +212,7 @@ export function AdminAnalyticsCharts({ data }: { data: MonthlyMetric[] }) {
                 tickFormatter={formatCompactMoney}
               />
               <ChartTooltip
-                cursor={{ strokeDasharray: '4 4' }}
+                cursor={{ stroke: '#10B981', strokeDasharray: '4 4', strokeOpacity: 0.5 }}
                 content={
                   <ChartTooltipContent
                     labelFormatter={(_, payload) =>
@@ -207,15 +222,16 @@ export function AdminAnalyticsCharts({ data }: { data: MonthlyMetric[] }) {
                   />
                 }
               />
-              <Line
+              <Area
                 type="monotone"
                 dataKey="revenue"
                 stroke="var(--color-revenue)"
                 strokeWidth={2.75}
+                fill="url(#fillRevenue)"
                 dot={{ r: 3.5, fill: 'var(--color-revenue)', strokeWidth: 0 }}
                 activeDot={{ r: 6, strokeWidth: 2, stroke: 'var(--tp-surface)' }}
               />
-            </LineChart>
+            </AreaChart>
           </ChartContainer>
         </div>
 
@@ -234,7 +250,13 @@ export function AdminAnalyticsCharts({ data }: { data: MonthlyMetric[] }) {
           </div>
 
           <ChartContainer config={enrollmentConfig} className="h-[240px] w-full aspect-auto">
-            <LineChart data={visible} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+            <AreaChart data={visible} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id="fillEnrollments" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#0EA5E9" stopOpacity={0.34} />
+                  <stop offset="95%" stopColor="#0EA5E9" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis
                 dataKey="label"
@@ -249,7 +271,7 @@ export function AdminAnalyticsCharts({ data }: { data: MonthlyMetric[] }) {
                 allowDecimals={false}
               />
               <ChartTooltip
-                cursor={{ strokeDasharray: '4 4' }}
+                cursor={{ stroke: '#0EA5E9', strokeDasharray: '4 4', strokeOpacity: 0.5 }}
                 content={
                   <ChartTooltipContent
                     labelFormatter={(_, payload) =>
@@ -258,19 +280,20 @@ export function AdminAnalyticsCharts({ data }: { data: MonthlyMetric[] }) {
                   />
                 }
               />
-              <Line
+              <Area
                 type="monotone"
                 dataKey="newEnrollments"
                 stroke="var(--color-newEnrollments)"
                 strokeWidth={2.75}
+                fill="url(#fillEnrollments)"
                 dot={{ r: 3.5, fill: 'var(--color-newEnrollments)', strokeWidth: 0 }}
                 activeDot={{ r: 6, strokeWidth: 2, stroke: 'var(--tp-surface)' }}
               />
-            </LineChart>
+            </AreaChart>
           </ChartContainer>
         </div>
 
-        {/* 3. Account & Student Growth (Dual Line) */}
+        {/* 3. Account & Student Growth (Dual Gradient Area) */}
         <div className="tp-surface-card rounded-3xl p-5 sm:p-6 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -288,7 +311,17 @@ export function AdminAnalyticsCharts({ data }: { data: MonthlyMetric[] }) {
           </div>
 
           <ChartContainer config={growthConfig} className="h-[240px] w-full aspect-auto">
-            <LineChart data={visible} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+            <AreaChart data={visible} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id="fillNewUsers" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#F97316" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="#F97316" stopOpacity={0.02} />
+                </linearGradient>
+                <linearGradient id="fillNewStudents" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis
                 dataKey="label"
@@ -313,23 +346,25 @@ export function AdminAnalyticsCharts({ data }: { data: MonthlyMetric[] }) {
                 }
               />
               <ChartLegend content={<ChartLegendContent />} />
-              <Line
+              <Area
                 type="monotone"
                 dataKey="newUsers"
                 stroke="var(--color-newUsers)"
                 strokeWidth={2.5}
+                fill="url(#fillNewUsers)"
                 dot={{ r: 3, fill: 'var(--color-newUsers)', strokeWidth: 0 }}
                 activeDot={{ r: 5.5, strokeWidth: 2, stroke: 'var(--tp-surface)' }}
               />
-              <Line
+              <Area
                 type="monotone"
                 dataKey="newStudents"
                 stroke="var(--color-newStudents)"
                 strokeWidth={2.5}
+                fill="url(#fillNewStudents)"
                 dot={{ r: 3, fill: 'var(--color-newStudents)', strokeWidth: 0 }}
                 activeDot={{ r: 5.5, strokeWidth: 2, stroke: 'var(--tp-surface)' }}
               />
-            </LineChart>
+            </AreaChart>
           </ChartContainer>
         </div>
 
@@ -357,7 +392,13 @@ export function AdminAnalyticsCharts({ data }: { data: MonthlyMetric[] }) {
           </div>
 
           <ChartContainer config={paymentsCountConfig} className="h-[240px] w-full aspect-auto">
-            <LineChart data={visible} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+            <AreaChart data={visible} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id="fillPaymentsCount" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#E6327C" stopOpacity={0.34} />
+                  <stop offset="95%" stopColor="#E6327C" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis
                 dataKey="label"
@@ -372,7 +413,7 @@ export function AdminAnalyticsCharts({ data }: { data: MonthlyMetric[] }) {
                 allowDecimals={false}
               />
               <ChartTooltip
-                cursor={{ strokeDasharray: '4 4' }}
+                cursor={{ stroke: '#E6327C', strokeDasharray: '4 4', strokeOpacity: 0.5 }}
                 content={
                   <ChartTooltipContent
                     labelFormatter={(_, payload) =>
@@ -381,15 +422,16 @@ export function AdminAnalyticsCharts({ data }: { data: MonthlyMetric[] }) {
                   />
                 }
               />
-              <Line
+              <Area
                 type="monotone"
                 dataKey="paymentsCount"
                 stroke="var(--color-paymentsCount)"
                 strokeWidth={2.75}
+                fill="url(#fillPaymentsCount)"
                 dot={{ r: 3.5, fill: 'var(--color-paymentsCount)', strokeWidth: 0 }}
                 activeDot={{ r: 6, strokeWidth: 2, stroke: 'var(--tp-surface)' }}
               />
-            </LineChart>
+            </AreaChart>
           </ChartContainer>
         </div>
       </div>

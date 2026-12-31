@@ -169,22 +169,21 @@ export default function AdminOverviewPage() {
 
   return (
     <div className="space-y-6">
-      {/* Gradient Welcome Banner (matches old Admin Overview) */}
-      <div
-        className="rounded-3xl p-6 sm:p-7"
-        style={{
-          background: 'var(--tp-admin-banner)',
-          boxShadow: 'var(--tp-shadow-card), var(--tp-ring-subtle)',
-        }}
-      >
-        <h2 className="text-xl font-extrabold tracking-tight text-[var(--tp-ink)] sm:text-2xl">
-          {locale === 'bn' ? 'অ্যাডমিন ড্যাশবোর্ডে স্বাগতম' : 'Welcome to Admin Dashboard'}
-        </h2>
-        <p className="mt-1 text-sm text-[var(--tp-ink-muted)]">
-          {locale === 'bn'
-            ? 'কোর্স, ব্যাচ, শিক্ষার্থী, পেমেন্ট, রিসোর্স ও সেটিংস এক জায়গা থেকেই পরিচালনা করুন।'
-            : 'Manage courses, batches, students, subscriptions, payments, resources, and more.'}
-        </p>
+      {/* Quick Actions (placed directly on canvas, no wrapper card or heading) */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+        {quickActions.map((a) => {
+          const Icon = a.icon;
+          return (
+            <Link
+              key={a.href}
+              href={a.href}
+              className={`group flex flex-col items-center justify-center gap-2 rounded-2xl p-3.5 text-xs font-bold shadow-[var(--tp-shadow-card)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--tp-shadow-card-hover)] ${a.bg}`}
+            >
+              <Icon className="h-5 w-5 transition-transform duration-200 group-hover:scale-110" />
+              <span>{a.label}</span>
+            </Link>
+          );
+        })}
       </div>
 
       {/* KPI Cards */}
@@ -207,32 +206,10 @@ export default function AdminOverviewPage() {
         })}
       </div>
 
-      {/* Monthly Line Charts */}
+      {/* Monthly Area Line Charts */}
       {data.monthly && data.monthly.length > 0 && (
         <AdminAnalyticsCharts data={data.monthly} />
       )}
-
-      {/* Quick Actions */}
-      <div className="tp-surface-card rounded-3xl p-5 sm:p-6 space-y-4">
-        <h3 className="text-base font-extrabold text-[var(--tp-ink)]">
-          {locale === 'bn' ? 'কুইক অ্যাকশন' : 'Quick Actions'}
-        </h3>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-          {quickActions.map((a) => {
-            const Icon = a.icon;
-            return (
-              <Link
-                key={a.href}
-                href={a.href}
-                className={`flex flex-col items-center justify-center gap-2 rounded-2xl p-4 text-xs font-bold transition-transform hover:-translate-y-0.5 ${a.bg}`}
-              >
-                <Icon className="h-5 w-5" />
-                <span>{a.label}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </div>
 
       {data.kpis.expiredEnrollments > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 px-5 py-3.5 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
