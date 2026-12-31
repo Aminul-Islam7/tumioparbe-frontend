@@ -10,7 +10,7 @@ const createAnnouncementSchema = z.object({
   courseId: z.string().uuid(),
   batchId: z.string().uuid().nullable().optional(),
   title: z.string().trim().min(2).max(200),
-  body: z.string().trim().min(2).max(4000),
+  body: z.string().trim().max(4000).optional().default(''),
   isPinned: z.boolean().optional().default(false),
 });
 

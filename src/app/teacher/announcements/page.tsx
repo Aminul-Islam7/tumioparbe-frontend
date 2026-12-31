@@ -44,8 +44,8 @@ export default function TeacherAnnouncementsPage() {
       setFeedback({ type: 'error', message: 'Please select a batch.' });
       return;
     }
-    if (!title.trim() || !body.trim()) {
-      setFeedback({ type: 'error', message: 'Title and message are required.' });
+    if (!title.trim()) {
+      setFeedback({ type: 'error', message: 'Title is required.' });
       return;
     }
     setPosting(true);
@@ -97,8 +97,8 @@ export default function TeacherAnnouncementsPage() {
           <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Tomorrow's Class Practice Note" required />
         </div>
         <div className="space-y-1">
-          <Label>Message *</Label>
-          <Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write notice for this batch..." required />
+          <Label>Message (Optional)</Label>
+          <Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write notice for this batch..." />
         </div>
         <Button type="submit" disabled={posting} className="rounded-full bg-emerald-600 text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-700 font-bold px-7">
           {posting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
