@@ -77,6 +77,16 @@ export default function DashboardPage() {
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [liveByBatch, setLiveByBatch] = useState<Record<string, LiveSession | null>>({});
   const [loading, setLoading] = useState(true);
+  const [recentResources, setRecentResources] = useState<
+    Array<{
+      id: string;
+      title: string;
+      courseName: string;
+      courseNameBn: string | null;
+      publishedAt: string;
+      attachments: Array<{ id: string; fileName: string; mediaType: string }>;
+    }>
+  >([]);
   const [joiningId, setJoiningId] = useState<string | null>(null);
   const [emergencyEnrollmentId, setEmergencyEnrollmentId] = useState<string | null>(null);
 
@@ -93,6 +103,10 @@ export default function DashboardPage() {
 
   useEffect(() => {
     void loadOverview();
+    fetch('/api/dashboard/resources')
+      .then((r) => (r.ok ? r.json() : { resources: [] }))
+      .then((d) => setRecentResources((d.resources ?? []).slice(0, 4)))
+      .catch(() => {});
   }, [loadOverview]);
 
   const enrollments = useMemo(() => overview?.enrollments ?? [], [overview]);
@@ -372,6 +386,54 @@ export default function DashboardPage() {
                 </article>
               );
             })}
+          </div>
+        )}
+      </section>
+
+      {/* Latest Resources Card (right after classrooms) */}
+      <section className="tp-surface-card rounded-3xl p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--tp-resource-soft)] text-[var(--tp-resource-accent)]">
+              <FolderOpen className="h-4 w-4" />
+            </div>
+            <h2 className="text-base font-extrabold text-[var(--tp-ink)]">
+              {locale === 'bn' ? 'সাম্প্রতিক রিসোর্স' : 'Latest Resources'}
+            </h2>
+          </div>
+          <Link
+            href="/dashboard/resources"
+            className="inline-flex items-center gap-1 text-xs font-bold text-[var(--tp-resource-accent)] hover:underline"
+          >
+            <span>{locale === 'bn' ? 'সব দেখুন' : 'View all'}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        {recentResources.length === 0 ? (
+          <p className="rounded-2xl bg-[var(--tp-surface-subtle)] px-4 py-5 text-center text-xs text-[var(--tp-ink-muted)]">
+            {locale === 'bn'
+              ? 'এখনো কোনো রিসোর্স শেয়ার করা হয়নি।'
+              : 'No resources shared yet. Notes, audio, and PDFs will appear here.'}
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {recentResources.map((r) => (
+              <Link
+                key={r.id}
+                href="/dashboard/resources"
+                className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--tp-surface-subtle)] p-3.5 transition-colors hover:bg-[var(--tp-resource-soft)]/70"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-[var(--tp-ink)]">{r.title}</p>
+                  <p className="truncate text-xs text-[var(--tp-ink-muted)]">
+                    {locale === 'bn' && r.courseNameBn ? r.courseNameBn : r.courseName} •{' '}
+                    {r.attachments.length} file{r.attachments.length === 1 ? '' : 's'}
+                  </p>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
+              </Link>
+            ))}
           </div>
         )}
       </section>

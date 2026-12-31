@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Check,
   File as FileIcon,
   FileAudio,
   FileImage,
@@ -9,18 +10,14 @@ import {
   FileVideo,
   Link2,
   Loader2,
+  Search,
   Upload,
   X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CustomSelect } from '@/components/ui/custom-select';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -30,6 +27,12 @@ export interface ResourceCourseOption {
   id: string;
   name: string;
   batches: Array<{ id: string; name: string }>;
+}
+
+interface StudentOption {
+  id: string;
+  name: string;
+  batchName: string;
 }
 
 export type DetectedMediaType = 'audio' | 'video' | 'image' | 'pdf' | 'file';
@@ -58,16 +61,19 @@ function detectMediaType(file: File): DetectedMediaType {
   ) {
     return 'audio';
   }
-  if (
-    mime.startsWith('video/') ||
-    ['mp4', 'webm', 'mov', 'mkv', 'avi', 'm4v'].includes(ext)
-  ) {
+  if (mime.startsWith('video/') || ['mp4', 'webm', 'mov', 'mkv', 'avi', 'm4v'].includes(ext)) {
     return 'video';
   }
   if (mime === 'application/pdf' || ext === 'pdf') {
     return 'pdf';
   }
   return 'file';
+}
+
+function stripExtension(fileName: string): string {
+  const lastDot = fileName.lastIndexOf('.');
+  if (lastDot <= 0) return fileName;
+  return fileName.slice(0, lastDot);
 }
 
 function formatBytes(bytes: number): string {
@@ -101,9 +107,17 @@ export function PublishResourceForm({
   const [courseId, setCourseId] = useState('');
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
-  const [targetType, setTargetType] = useState<'course' | 'batch'>('batch');
+  const [targetType, setTargetType] = useState<'course' | 'batch' | 'student'>('batch');
   const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
-  const [scopeMode, setScopeMode] = useState<'dynamic_all' | 'snapshot_current'>('snapshot_current');
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+  const [courseStudents, setCourseStudents] = useState<StudentOption[]>([]);
+  const [loadingStudents, setLoadingStudents] = useState(false);
+  const [studentQuery, setStudentQuery] = useState('');
+  const [studentDropdownOpen, setStudentDropdownOpen] = useState(false);
+
+  const [scopeMode, setScopeMode] = useState<'dynamic_all' | 'snapshot_current'>(
+    'snapshot_current'
+  );
   const [files, setFiles] = useState<SelectedFileItem[]>([]);
   const [previewTarget, setPreviewTarget] = useState<SelectedFileItem | null>(null);
   const [externalUrl, setExternalUrl] = useState('');
@@ -112,6 +126,11 @@ export function PublishResourceForm({
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const [maxUploadMb, setMaxUploadMb] = useState<number>(5);
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
+
+  const inputRef = useRef<HTMLInputElement>(null);
+  const studentDropdownRef = useRef<HTMLDivElement>(null);
+  const filesRef = useRef<SelectedFileItem[]>([]);
+  filesRef.current = files;
 
   useEffect(() => {
     fetch('/api/admin/settings')
@@ -123,9 +142,41 @@ export function PublishResourceForm({
       .catch(() => {});
   }, []);
 
-  const inputRef = useRef<HTMLInputElement>(null);
-  const filesRef = useRef<SelectedFileItem[]>([]);
-  filesRef.current = files;
+  useEffect(() => {
+    if (!courseId || targetType !== 'student') {
+      return;
+    }
+    let cancelled = false;
+    setLoadingStudents(true);
+    fetch(`/api/resources/students?courseId=${encodeURIComponent(courseId)}`)
+      .then((r) => (r.ok ? r.json() : { students: [] }))
+      .then((d) => {
+        if (!cancelled) setCourseStudents(d.students ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setCourseStudents([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingStudents(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId, targetType]);
+
+  useEffect(() => {
+    if (!studentDropdownOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (
+        studentDropdownRef.current &&
+        !studentDropdownRef.current.contains(e.target as Node)
+      ) {
+        setStudentDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [studentDropdownOpen]);
 
   useEffect(() => {
     return () => {
@@ -137,6 +188,15 @@ export function PublishResourceForm({
 
   const selectedCourse = courses.find((c) => c.id === courseId);
   const courseBatches = selectedCourse?.batches ?? [];
+
+  const filteredStudents = useMemo(() => {
+    const q = studentQuery.trim().toLowerCase();
+    if (!q) return courseStudents;
+    return courseStudents.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) || s.batchName.toLowerCase().includes(q)
+    );
+  }, [courseStudents, studentQuery]);
 
   const addFiles = (incoming: FileList | File[]) => {
     const arr = Array.from(incoming);
@@ -172,6 +232,11 @@ export function PublishResourceForm({
         };
       });
       setFiles((prev) => [...prev, ...added]);
+
+      // Auto-populate Title from first file name (without extension) if Title is empty
+      setTitle((current) =>
+        current.trim() ? current : stripExtension(accepted[0].name)
+      );
     }
 
     if (rejected.length > 0) {
@@ -193,9 +258,7 @@ export function PublishResourceForm({
   };
 
   const toggleFileDownload = (id: string, next: boolean) => {
-    setFiles((prev) =>
-      prev.map((f) => (f.id === id ? { ...f, allowDownload: next } : f))
-    );
+    setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, allowDownload: next } : f)));
   };
 
   const clearAllFiles = () => {
@@ -210,6 +273,12 @@ export function PublishResourceForm({
   const toggleBatch = (batchId: string) => {
     setSelectedBatchIds((prev) =>
       prev.includes(batchId) ? prev.filter((id) => id !== batchId) : [...prev, batchId]
+    );
+  };
+
+  const toggleStudent = (studentId: string) => {
+    setSelectedStudentIds((prev) =>
+      prev.includes(studentId) ? prev.filter((id) => id !== studentId) : [...prev, studentId]
     );
   };
 
@@ -230,12 +299,19 @@ export function PublishResourceForm({
       setFeedback({ type: 'error', message: 'Please select a course.' });
       return;
     }
-    if (!title.trim()) {
+
+    const effectiveTitle =
+      title.trim() || (files[0] ? stripExtension(files[0].file.name) : '');
+    if (!effectiveTitle) {
       setFeedback({ type: 'error', message: 'Title is required.' });
       return;
     }
     if (targetType === 'batch' && selectedBatchIds.length === 0) {
       setFeedback({ type: 'error', message: 'Select at least one batch.' });
+      return;
+    }
+    if (targetType === 'student' && selectedStudentIds.length === 0) {
+      setFeedback({ type: 'error', message: 'Select at least one student.' });
       return;
     }
     if (files.length === 0 && !externalUrl.trim()) {
@@ -266,7 +342,8 @@ export function PublishResourceForm({
         if (!pre.ok) {
           setFeedback({
             type: 'error',
-            message: preData.error || `Could not prepare upload for "${item.file.name}".`,
+            message:
+              preData.error || `Could not prepare upload for "${item.file.name}".`,
           });
           return;
         }
@@ -297,7 +374,7 @@ export function PublishResourceForm({
       if (externalUrl.trim()) {
         attachments.push({
           mediaType: 'external_link',
-          fileName: title.trim(),
+          fileName: effectiveTitle,
           externalUrl: externalUrl.trim(),
           allowDownload: false,
         });
@@ -309,12 +386,13 @@ export function PublishResourceForm({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           courseId,
-          title: title.trim(),
+          title: effectiveTitle,
           description: desc.trim(),
           allowDownload: files.some((f) => f.allowDownload),
-          enrollmentScopeMode: scopeMode,
+          enrollmentScopeMode: targetType === 'student' ? 'snapshot_current' : scopeMode,
           targetType,
           batchIds: targetType === 'batch' ? selectedBatchIds : undefined,
+          studentIds: targetType === 'student' ? selectedStudentIds : undefined,
           attachments,
         }),
       });
@@ -333,6 +411,7 @@ export function PublishResourceForm({
       setDesc('');
       setExternalUrl('');
       setSelectedBatchIds([]);
+      setSelectedStudentIds([]);
       clearAllFiles();
       onPublished();
     } finally {
@@ -358,130 +437,10 @@ export function PublishResourceForm({
       <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
         <InlineFeedback status={feedback} />
 
-        {/* Course + Title */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label>Course *</Label>
-            <CustomSelect
-              value={courseId}
-              onChange={(val) => {
-                setCourseId(val);
-                setSelectedBatchIds([]);
-              }}
-              placeholder="Select course..."
-              options={courses.map((c) => ({ value: c.id, label: c.name }))}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Title *</Label>
-            <Input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Week 3 Recitation Practice"
-              className="h-11 rounded-2xl"
-              required
-            />
-          </div>
-        </div>
-
-        {/* Description */}
-        <div className="space-y-1.5">
-          <Label>Description / Practice Notes</Label>
-          <Textarea
-            rows={3}
-            value={desc}
-            onChange={(e) => setDesc(e.target.value)}
-            placeholder="Optional instructions or notes for students..."
-            className="rounded-2xl"
-          />
-        </div>
-
-        {/* Access Scope & Who gets access */}
-        <div className="space-y-4 rounded-2xl bg-[var(--tp-surface-subtle)]/80 p-4 sm:p-5">
-          <div className="space-y-2">
-            <Label className="text-xs font-bold uppercase tracking-wide text-[var(--tp-ink-muted)]">
-              Access Scope *
-            </Label>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setTargetType('batch')}
-                className={cn(
-                  'rounded-full px-4 py-2 text-xs font-bold transition-all',
-                  targetType === 'batch'
-                    ? 'bg-[var(--tp-cta)] text-white shadow-sm'
-                    : 'bg-[var(--tp-surface)] text-[var(--tp-ink)] hover:bg-slate-200/70 dark:hover:bg-slate-800'
-                )}
-              >
-                Specific batches
-              </button>
-              <button
-                type="button"
-                onClick={() => setTargetType('course')}
-                className={cn(
-                  'rounded-full px-4 py-2 text-xs font-bold transition-all',
-                  targetType === 'course'
-                    ? 'bg-[var(--tp-cta)] text-white shadow-sm'
-                    : 'bg-[var(--tp-surface)] text-[var(--tp-ink)] hover:bg-slate-200/70 dark:hover:bg-slate-800'
-                )}
-              >
-                All batches
-              </button>
-            </div>
-
-            {targetType === 'batch' && (
-              <div className="pt-2">
-                {!courseId ? (
-                  <p className="text-xs text-[var(--tp-ink-muted)]">
-                    Select a course above to pick specific batches.
-                  </p>
-                ) : courseBatches.length === 0 ? (
-                  <p className="text-xs text-[var(--tp-ink-muted)]">
-                    No batches found for this course.
-                  </p>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {courseBatches.map((b) => {
-                      const active = selectedBatchIds.includes(b.id);
-                      return (
-                        <button
-                          key={b.id}
-                          type="button"
-                          onClick={() => toggleBatch(b.id)}
-                          className={cn(
-                            'rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ring-1',
-                            active
-                              ? 'bg-sky-500/15 text-sky-700 ring-sky-500/50 dark:text-sky-300'
-                              : 'bg-[var(--tp-surface)] text-[var(--tp-ink-muted)] ring-black/6 hover:text-[var(--tp-ink)] dark:ring-white/10'
-                          )}
-                        >
-                          {b.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center justify-between gap-3 border-t border-black/6 pt-4 dark:border-white/10">
-            <span className="text-sm font-semibold text-[var(--tp-ink)]">
-              Also give access to future students
-            </span>
-            <Switch
-              checked={scopeMode === 'dynamic_all'}
-              onCheckedChange={(checked) =>
-                setScopeMode(checked ? 'dynamic_all' : 'snapshot_current')
-              }
-            />
-          </div>
-        </div>
-
-        {/* Multi-file Drag & Drop Zone */}
+        {/* Multi-file Drag & Drop Zone (FIRST section) */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <Label>Files (auto-detected types)</Label>
+            <Label>Files</Label>
             {files.length > 0 && (
               <button
                 type="button"
@@ -510,10 +469,10 @@ export function PublishResourceForm({
               }
             }}
             className={cn(
-              'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-all',
+              'flex cursor-pointer flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-all',
               isDragging
                 ? 'border-[var(--tp-course-accent)] bg-[var(--tp-course-soft)]/60 scale-[1.01]'
-                : 'border-slate-300/80 bg-[var(--tp-surface-subtle)]/50 hover:border-[var(--tp-course-accent)]/60 hover:bg-[var(--tp-surface-subtle)] dark:border-slate-700'
+                : 'border-slate-300/80 bg-[var(--tp-surface-subtle)]/50 hover:border-slate-400 hover:bg-[var(--tp-surface-subtle)] dark:border-slate-700'
             )}
           >
             <input
@@ -526,15 +485,10 @@ export function PublishResourceForm({
                 e.target.value = '';
               }}
             />
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--tp-surface)] text-[var(--tp-course-accent)] shadow-xs">
-              <Upload className="h-5 w-5" />
-            </div>
+            <Upload className="h-10 w-10 text-[var(--tp-ink-muted)]" strokeWidth={1.6} />
             <div>
               <p className="text-sm font-bold text-[var(--tp-ink)]">
-                Drag &amp; drop files here, or{' '}
-                <span className="text-[var(--tp-course-accent)] underline underline-offset-2">
-                  browse
-                </span>
+                Click or drag &amp; drop files here.
               </p>
               <p className="mt-0.5 text-xs text-[var(--tp-ink-muted)]">
                 Audio, video, PDF, or images — multiple files supported, max {maxUploadMb} MB each
@@ -655,6 +609,239 @@ export function PublishResourceForm({
           )}
         </div>
 
+        {/* Course + Title */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label>Course *</Label>
+            <CustomSelect
+              value={courseId}
+              onChange={(val) => {
+                setCourseId(val);
+                setSelectedBatchIds([]);
+                setSelectedStudentIds([]);
+              }}
+              placeholder="Select course..."
+              options={courses.map((c) => ({ value: c.id, label: c.name }))}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Title *</Label>
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Auto-filled from first file if empty"
+              className="h-11 rounded-2xl"
+              required
+            />
+          </div>
+        </div>
+
+        {/* Description */}
+        <div className="space-y-1.5">
+          <Label>Description / Practice Notes</Label>
+          <Textarea
+            rows={3}
+            value={desc}
+            onChange={(e) => setDesc(e.target.value)}
+            placeholder="Optional instructions or notes for students..."
+            className="rounded-2xl"
+          />
+        </div>
+
+        {/* Access Scope */}
+        <div className="space-y-4 rounded-2xl bg-[var(--tp-surface-subtle)]/80 p-4 sm:p-5">
+          <div className="space-y-2">
+            <Label className="text-xs font-bold uppercase tracking-wide text-[var(--tp-ink-muted)]">
+              Access Scope *
+            </Label>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setTargetType('batch')}
+                className={cn(
+                  'rounded-full px-4 py-2 text-xs font-bold transition-all',
+                  targetType === 'batch'
+                    ? 'bg-[var(--tp-cta)] text-white shadow-sm'
+                    : 'bg-[var(--tp-surface)] text-[var(--tp-ink)] hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                )}
+              >
+                Specific batches
+              </button>
+              <button
+                type="button"
+                onClick={() => setTargetType('course')}
+                className={cn(
+                  'rounded-full px-4 py-2 text-xs font-bold transition-all',
+                  targetType === 'course'
+                    ? 'bg-[var(--tp-cta)] text-white shadow-sm'
+                    : 'bg-[var(--tp-surface)] text-[var(--tp-ink)] hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                )}
+              >
+                All batches
+              </button>
+              <button
+                type="button"
+                onClick={() => setTargetType('student')}
+                className={cn(
+                  'rounded-full px-4 py-2 text-xs font-bold transition-all',
+                  targetType === 'student'
+                    ? 'bg-[var(--tp-cta)] text-white shadow-sm'
+                    : 'bg-[var(--tp-surface)] text-[var(--tp-ink)] hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                )}
+              >
+                Specific students
+              </button>
+            </div>
+
+            {targetType === 'batch' && (
+              <div className="pt-2">
+                {!courseId ? (
+                  <p className="text-xs text-[var(--tp-ink-muted)]">
+                    Select a course above to pick specific batches.
+                  </p>
+                ) : courseBatches.length === 0 ? (
+                  <p className="text-xs text-[var(--tp-ink-muted)]">
+                    No batches found for this course.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {courseBatches.map((b) => {
+                      const active = selectedBatchIds.includes(b.id);
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => toggleBatch(b.id)}
+                          className={cn(
+                            'rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ring-1',
+                            active
+                              ? 'bg-sky-500/15 text-sky-700 ring-sky-500/50 dark:text-sky-300'
+                              : 'bg-[var(--tp-surface)] text-[var(--tp-ink-muted)] ring-black/6 hover:text-[var(--tp-ink)] dark:ring-white/10'
+                          )}
+                        >
+                          {b.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {targetType === 'student' && (
+              <div className="space-y-2.5 pt-2">
+                {!courseId ? (
+                  <p className="text-xs text-[var(--tp-ink-muted)]">
+                    Select a course above to pick specific students.
+                  </p>
+                ) : (
+                  <div ref={studentDropdownRef} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setStudentDropdownOpen((v) => !v)}
+                      className="flex h-11 w-full items-center justify-between gap-2 rounded-2xl bg-[var(--tp-surface)] px-4 text-left text-sm font-medium text-[var(--tp-ink)] ring-1 ring-black/8 transition-all hover:ring-black/15 dark:ring-white/10"
+                    >
+                      <span className={selectedStudentIds.length === 0 ? 'text-[var(--tp-ink-muted)] font-normal' : ''}>
+                        {loadingStudents
+                          ? 'Loading students...'
+                          : selectedStudentIds.length > 0
+                            ? `${selectedStudentIds.length} student${selectedStudentIds.length === 1 ? '' : 's'} selected`
+                            : 'Search & select students...'}
+                      </span>
+                      <Search className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
+                    </button>
+
+                    {studentDropdownOpen && (
+                      <div className="absolute left-0 right-0 z-50 mt-2 overflow-hidden rounded-2xl bg-white/95 p-2 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] ring-1 ring-black/8 backdrop-blur-xl dark:bg-[#131929]/95 dark:ring-white/10">
+                        <div className="relative mb-2">
+                          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--tp-ink-muted)]" />
+                          <input
+                            type="text"
+                            value={studentQuery}
+                            onChange={(e) => setStudentQuery(e.target.value)}
+                            placeholder="Search student name or batch..."
+                            className="h-9 w-full rounded-xl bg-[var(--tp-surface-subtle)] pl-8 pr-3 text-xs text-[var(--tp-ink)] placeholder:text-[var(--tp-ink-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--tp-cta)]/50"
+                            autoFocus
+                          />
+                        </div>
+                        <ul className="m-0 max-h-56 list-none space-y-0.5 overflow-y-auto p-0">
+                          {filteredStudents.length === 0 ? (
+                            <li className="px-3 py-4 text-center text-xs text-[var(--tp-ink-muted)]">
+                              No enrolled students found.
+                            </li>
+                          ) : (
+                            filteredStudents.map((s) => {
+                              const checked = selectedStudentIds.includes(s.id);
+                              return (
+                                <li
+                                  key={s.id}
+                                  onClick={() => toggleStudent(s.id)}
+                                  className={cn(
+                                    'flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm transition-colors',
+                                    checked
+                                      ? 'bg-[var(--tp-cta-soft)] font-semibold text-[var(--tp-cta)]'
+                                      : 'text-[var(--tp-ink)] hover:bg-[var(--tp-surface-subtle)]'
+                                  )}
+                                >
+                                  <div className="min-w-0">
+                                    <span className="block truncate">{s.name}</span>
+                                    <span className="block truncate text-[11px] font-normal text-[var(--tp-ink-muted)]">
+                                      {s.batchName}
+                                    </span>
+                                  </div>
+                                  {checked && <Check className="h-4 w-4 shrink-0 text-[var(--tp-cta)]" />}
+                                </li>
+                              );
+                            })
+                          )}
+                        </ul>
+                      </div>
+                    )}
+
+                    {selectedStudentIds.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {selectedStudentIds.map((sid) => {
+                          const s = courseStudents.find((item) => item.id === sid);
+                          return (
+                            <span
+                              key={sid}
+                              className="inline-flex items-center gap-1 rounded-full bg-[var(--tp-cta-soft)] px-3 py-1 text-xs font-semibold text-[var(--tp-cta)]"
+                            >
+                              {s?.name || 'Student'}
+                              <button
+                                type="button"
+                                onClick={() => toggleStudent(sid)}
+                                aria-label="Remove student"
+                                className="rounded-full p-0.5 hover:bg-black/10"
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {targetType !== 'student' && (
+            <div className="flex items-center justify-between gap-3 border-t border-black/6 pt-4 dark:border-white/10">
+              <span className="text-sm font-semibold text-[var(--tp-ink)]">
+                Also give access to future students
+              </span>
+              <Switch
+                checked={scopeMode === 'dynamic_all'}
+                onCheckedChange={(checked) =>
+                  setScopeMode(checked ? 'dynamic_all' : 'snapshot_current')
+                }
+              />
+            </div>
+          )}
+        </div>
+
         {/* Optional External Link */}
         <div className="space-y-1.5">
           <Label className="inline-flex items-center gap-1.5">
@@ -690,9 +877,7 @@ export function PublishResourceForm({
       >
         <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle className="truncate pr-6">
-              {previewTarget?.file.name}
-            </DialogTitle>
+            <DialogTitle className="truncate pr-6">{previewTarget?.file.name}</DialogTitle>
           </DialogHeader>
           <div className="pb-6">
             {previewTarget?.mediaType === 'image' && previewTarget.previewUrl && (
