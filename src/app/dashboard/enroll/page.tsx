@@ -546,13 +546,26 @@ function EnrollCheckoutInner() {
                 </span>
               </div>
 
-              {breakdown.allowanceDays > 0 && (
-                <p className="text-xs text-[var(--tp-ink-muted)]">
-                  {locale === 'bn'
-                    ? `অ্যাক্সেস মেয়াদ: ${breakdown.netDaysToGrant || breakdown.allowanceDays} দিন`
-                    : `Access allowance: ${breakdown.netDaysToGrant || breakdown.allowanceDays} days`}
-                </p>
-              )}
+              {breakdown.allowanceDays > 0 && (() => {
+                const days = breakdown.netDaysToGrant || breakdown.allowanceDays;
+                const endDate = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+                const formatted = endDate.toLocaleDateString(
+                  locale === 'bn' ? 'bn-BD' : 'en-US',
+                  {
+                    timeZone: 'Asia/Dhaka',
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                  }
+                );
+                return (
+                  <p className="text-xs font-medium text-[var(--tp-ink-muted)]">
+                    {locale === 'bn'
+                      ? `অ্যাক্সেস থাকবে ${formatted} পর্যন্ত (${days} দিন)`
+                      : `Access valid until ${formatted} (${days} days)`}
+                  </p>
+                );
+              })()}
             </div>
           ) : (
             <p className="py-4 text-xs text-[var(--tp-ink-muted)]">
