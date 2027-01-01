@@ -13,6 +13,10 @@ export const metadata: Metadata = {
   title: 'তুমিও পারবে | শিশু-কিশোর পারফর্মিং প্ল্যাটফর্ম',
   description:
     'লাইভ Google Meet ক্লাসরুম, ইন্টারঅ্যাক্টিভ আবৃত্তি অডিও স্টুডিও এবং সহজ bKash সাবস্ক্রিপশন—শিশু-কিশোরদের সৃজনশীল বিকাশের আধুনিক অনলাইন প্ল্যাটফর্ম।',
+  icons: {
+    icon: '/logo.png',
+    apple: '/logo.png',
+  },
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

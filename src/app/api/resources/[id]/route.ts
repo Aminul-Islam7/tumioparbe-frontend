@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { and, eq, inArray } from 'drizzle-orm';
+import { z } from 'zod';
 import { db } from '@/db';
 import {
   courses,
@@ -12,10 +13,25 @@ import {
   teacherAssignments,
   users,
 } from '@/db/schema';
-import { requireUser } from '@/lib/auth/rbac';
+import { requireTeacher, requireUser } from '@/lib/auth/rbac';
 import { getEnrollmentAccessState } from '@/lib/payments/pricing';
-import { createPresignedReadUrl, isR2Configured } from '@/lib/storage/r2';
+import { createPresignedReadUrl, deleteR2Object, isR2Configured } from '@/lib/storage/r2';
 import { apiError, handleRouteError } from '@/lib/api/errors';
+
+const updateResourceSchema = z.object({
+  title: z.string().trim().min(2).max(200).optional(),
+  description: z.string().trim().max(2000).nullable().optional(),
+  allowDownload: z.boolean().optional(),
+  attachmentUpdates: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        allowDownload: z.boolean(),
+      })
+    )
+    .optional(),
+  removeAttachmentIds: z.array(z.string().uuid()).optional(),
+});
 
 export async function GET(
   _req: Request,
@@ -149,5 +165,148 @@ export async function GET(
     });
   } catch (err) {
     return handleRouteError(err, 'Could not load resource.');
+  }
+}
+
+export async function PATCH(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const guard = await requireTeacher();
+  if (!guard.ok) return guard.response;
+
+  try {
+    const { id } = await context.params;
+    const body = await req.json();
+    const data = updateResourceSchema.parse(body);
+
+    const [existing] = await db
+      .select({ id: resources.id, courseId: resources.courseId, createdByUserId: resources.createdByUserId })
+      .from(resources)
+      .where(eq(resources.id, id))
+      .limit(1);
+
+    if (!existing) return apiError('Resource not found.', 404);
+
+    if (guard.session.user.role !== 'admin') {
+      const assigned = await db
+        .select({ id: teacherAssignments.id })
+        .from(teacherAssignments)
+        .where(
+          and(
+            eq(teacherAssignments.teacherId, guard.session.user.id),
+            eq(teacherAssignments.courseId, existing.courseId)
+          )
+        )
+        .limit(1);
+      if (assigned.length === 0 && existing.createdByUserId !== guard.session.user.id) {
+        return apiError('You do not have permission to edit this resource.', 403);
+      }
+    }
+
+    if (data.removeAttachmentIds && data.removeAttachmentIds.length > 0) {
+      const toRemove = await db
+        .select({ id: resourceAttachments.id, r2Key: resourceAttachments.r2Key })
+        .from(resourceAttachments)
+        .where(
+          and(
+            eq(resourceAttachments.resourceId, id),
+            inArray(resourceAttachments.id, data.removeAttachmentIds)
+          )
+        );
+      for (const att of toRemove) {
+        if (att.r2Key) {
+          await deleteR2Object(att.r2Key).catch((err) => {
+            console.error('[R2] Failed to delete removed attachment:', att.r2Key, err);
+          });
+        }
+      }
+      if (toRemove.length > 0) {
+        await db
+          .delete(resourceAttachments)
+          .where(
+            and(
+              eq(resourceAttachments.resourceId, id),
+              inArray(resourceAttachments.id, toRemove.map((a) => a.id))
+            )
+          );
+      }
+    }
+
+    if (data.attachmentUpdates && data.attachmentUpdates.length > 0) {
+      for (const u of data.attachmentUpdates) {
+        await db
+          .update(resourceAttachments)
+          .set({ allowDownload: u.allowDownload })
+          .where(and(eq(resourceAttachments.id, u.id), eq(resourceAttachments.resourceId, id)));
+      }
+    }
+
+    const updateValues: Partial<typeof resources.$inferInsert> = {};
+    if (data.title !== undefined) updateValues.title = data.title;
+    if (data.description !== undefined) updateValues.description = data.description || null;
+    if (data.allowDownload !== undefined) updateValues.allowDownload = data.allowDownload;
+
+    if (Object.keys(updateValues).length > 0) {
+      await db.update(resources).set(updateValues).where(eq(resources.id, id));
+    }
+
+    const [updated] = await db.select().from(resources).where(eq(resources.id, id)).limit(1);
+    return NextResponse.json({ resource: updated });
+  } catch (err) {
+    return handleRouteError(err, 'Could not update resource.');
+  }
+}
+
+export async function DELETE(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const guard = await requireTeacher();
+  if (!guard.ok) return guard.response;
+
+  try {
+    const { id } = await context.params;
+    const [existing] = await db
+      .select({ id: resources.id, courseId: resources.courseId, createdByUserId: resources.createdByUserId })
+      .from(resources)
+      .where(eq(resources.id, id))
+      .limit(1);
+
+    if (!existing) return apiError('Resource not found.', 404);
+
+    if (guard.session.user.role !== 'admin') {
+      const assigned = await db
+        .select({ id: teacherAssignments.id })
+        .from(teacherAssignments)
+        .where(
+          and(
+            eq(teacherAssignments.teacherId, guard.session.user.id),
+            eq(teacherAssignments.courseId, existing.courseId)
+          )
+        )
+        .limit(1);
+      if (assigned.length === 0 && existing.createdByUserId !== guard.session.user.id) {
+        return apiError('You do not have permission to delete this resource.', 403);
+      }
+    }
+
+    const atts = await db
+      .select({ r2Key: resourceAttachments.r2Key })
+      .from(resourceAttachments)
+      .where(eq(resourceAttachments.resourceId, id));
+
+    for (const a of atts) {
+      if (a.r2Key) {
+        await deleteR2Object(a.r2Key).catch((err) => {
+          console.error('[R2] Failed to delete resource object:', a.r2Key, err);
+        });
+      }
+    }
+
+    await db.delete(resources).where(eq(resources.id, id));
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    return handleRouteError(err, 'Could not delete resource.');
   }
 }

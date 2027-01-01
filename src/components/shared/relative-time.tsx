@@ -9,17 +9,17 @@ export function formatRelativeTime(iso: string | Date): string {
 
   if (diffSec < 60) return 'Just now';
   const min = Math.floor(diffSec / 60);
-  if (min < 60) return `${min} ${min === 1 ? 'min' : 'mins'}`;
+  if (min < 60) return `${min} ${min === 1 ? 'min' : 'mins'} ago`;
   const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr} ${hr === 1 ? 'hr' : 'hrs'}`;
+  if (hr < 24) return `${hr} ${hr === 1 ? 'hr' : 'hrs'} ago`;
   const day = Math.floor(hr / 24);
-  if (day < 7) return `${day} ${day === 1 ? 'day' : 'days'}`;
+  if (day < 7) return `${day} ${day === 1 ? 'day' : 'days'} ago`;
   const week = Math.floor(day / 7);
-  if (day < 30) return `${week} ${week === 1 ? 'week' : 'weeks'}`;
+  if (day < 30) return `${week} ${week === 1 ? 'week' : 'weeks'} ago`;
   const month = Math.floor(day / 30);
-  if (month < 12) return `${month} ${month === 1 ? 'month' : 'months'}`;
+  if (month < 12) return `${month} ${month === 1 ? 'month' : 'months'} ago`;
   const year = Math.floor(day / 365);
-  return `${year} ${year === 1 ? 'year' : 'years'}`;
+  return `${year} ${year === 1 ? 'year' : 'years'} ago`;
 }
 
 export function formatFullDateTime(iso: string | Date): string {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -13,13 +13,26 @@ import {
   FileImage,
   FileText,
   FileVideo,
+  Loader2,
   Maximize2,
+  Pencil,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
+import { Input, Label, Textarea } from '@/components/ui/input';
 import { CardSkeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
 import { RelativeTime } from '@/components/shared/relative-time';
 
 interface ResourceDetailAttachment {
@@ -72,6 +85,13 @@ export function ResourceDetailView({
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [fullScreenAtt, setFullScreenAtt] = useState<ResourceDetailAttachment | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+  const [editAttDownloads, setEditAttDownloads] = useState<Record<string, boolean>>({});
+  const [removeAttIds, setRemoveAttIds] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [editFeedback, setEditFeedback] = useState<FeedbackState | null>(null);
 
   const isStaff = user?.role === 'admin' || user?.role === 'teacher';
   const resolvedBack =
@@ -82,19 +102,78 @@ export function ResourceDetailView({
         ? '/teacher/resources'
         : '/dashboard/resources');
 
-  useEffect(() => {
-    fetch(`/api/resources/${resourceId}`)
-      .then(async (r) => {
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok) {
-          setError(d.error || 'Could not load resource.');
-          return;
-        }
-        setResource(d.resource ?? null);
-      })
-      .catch(() => setError('Network error.'))
-      .finally(() => setLoading(false));
+  const loadResource = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/resources/${resourceId}`);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setError(d.error || 'Could not load resource.');
+        return;
+      }
+      setResource(d.resource ?? null);
+    } catch {
+      setError('Network error.');
+    } finally {
+      setLoading(false);
+    }
   }, [resourceId]);
+
+  useEffect(() => {
+    void loadResource();
+  }, [loadResource]);
+
+  const openEditModal = () => {
+    if (!resource) return;
+    setEditTitle(resource.title);
+    setEditDesc(resource.description || '');
+    const dlMap: Record<string, boolean> = {};
+    for (const a of resource.attachments) {
+      dlMap[a.id] = Boolean(a.allowDownload);
+    }
+    setEditAttDownloads(dlMap);
+    setRemoveAttIds([]);
+    setEditFeedback(null);
+    setEditOpen(true);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resource) return;
+    if (editTitle.trim().length < 2) {
+      setEditFeedback({ type: 'error', message: 'Title must be at least 2 characters.' });
+      return;
+    }
+    setSaving(true);
+    setEditFeedback(null);
+    try {
+      const res = await fetch(`/api/resources/${resource.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: editTitle.trim(),
+          description: editDesc.trim() || null,
+          allowDownload: resource.attachments
+            .filter((a) => !removeAttIds.includes(a.id))
+            .some((a) => Boolean(editAttDownloads[a.id])),
+          attachmentUpdates: resource.attachments
+            .filter((a) => !removeAttIds.includes(a.id))
+            .map((a) => ({ id: a.id, allowDownload: Boolean(editAttDownloads[a.id]) })),
+          removeAttachmentIds: removeAttIds,
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setEditFeedback({ type: 'error', message: d.error || 'Could not save changes.' });
+        return;
+      }
+      setEditOpen(false);
+      await loadResource();
+    } catch {
+      setEditFeedback({ type: 'error', message: 'Network error while saving.' });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleCopyLink = async () => {
     try {
@@ -133,25 +212,37 @@ export function ResourceDetailView({
         </Link>
 
         {isStaff && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void handleCopyLink()}
-            className="rounded-full px-4 text-xs font-semibold"
-          >
-            {copied ? (
-              <>
-                <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
-                Copied!
-              </>
-            ) : (
-              <>
-                <Copy className="mr-1.5 h-3.5 w-3.5" />
-                Copy Link
-              </>
-            )}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={openEditModal}
+              className="rounded-full px-4 text-xs font-semibold"
+            >
+              <Pencil className="mr-1.5 h-3.5 w-3.5" />
+              Edit
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleCopyLink()}
+              className="rounded-full px-4 text-xs font-semibold"
+            >
+              {copied ? (
+                <>
+                  <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
+                  Copied!
+                </>
+              ) : (
+                <>
+                  <Copy className="mr-1.5 h-3.5 w-3.5" />
+                  Copy Link
+                </>
+              )}
+            </Button>
+          </div>
         )}
       </div>
 
@@ -300,6 +391,93 @@ export function ResourceDetailView({
           );
         })}
       </div>
+
+      {/* Edit Resource Modal */}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit Resource</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSaveEdit} className="flex flex-col gap-4">
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-resource-title">Title</Label>
+                <Input
+                  id="edit-resource-title"
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-resource-desc">Description</Label>
+                <Textarea
+                  id="edit-resource-desc"
+                  rows={3}
+                  value={editDesc}
+                  onChange={(e) => setEditDesc(e.target.value)}
+                  placeholder="Optional notes..."
+                />
+              </div>
+              {resource.attachments.filter((a) => !removeAttIds.includes(a.id)).length > 0 && (
+                <div className="space-y-2">
+                  <Label>Attachments</Label>
+                  <div className="space-y-2">
+                    {resource.attachments
+                      .filter((a) => !removeAttIds.includes(a.id))
+                      .map((att) => (
+                        <div
+                          key={att.id}
+                          className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--tp-surface-subtle)] px-3.5 py-2.5 text-xs"
+                        >
+                          <span className="min-w-0 truncate font-semibold text-[var(--tp-ink)]">
+                            {att.fileName}
+                          </span>
+                          <div className="flex shrink-0 items-center gap-3">
+                            {!att.externalUrl && (
+                              <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--tp-ink-muted)]">
+                                <span>Download</span>
+                                <Switch
+                                  checked={Boolean(editAttDownloads[att.id])}
+                                  onCheckedChange={(v) =>
+                                    setEditAttDownloads((prev) => ({ ...prev, [att.id]: v }))
+                                  }
+                                />
+                              </label>
+                            )}
+                            <button
+                              type="button"
+                              aria-label="Remove attachment"
+                              onClick={() => setRemoveAttIds((prev) => [...prev, att.id])}
+                              className="text-red-500 hover:text-red-600"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
+              {editFeedback && <InlineFeedback status={editFeedback} />}
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditOpen(false)}
+                className="rounded-full"
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={saving} className="rounded-full">
+                {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+                Save Changes
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Same-tab Full-Size Viewer Overlay */}
       {fullScreenAtt && (fullScreenAtt.viewUrl || fullScreenAtt.externalUrl) && (

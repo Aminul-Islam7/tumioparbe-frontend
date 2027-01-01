@@ -247,7 +247,11 @@ export async function DELETE(req: Request) {
       .where(eq(resourceAttachments.resourceId, id));
 
     for (const a of atts) {
-      if (a.r2Key) await deleteR2Object(a.r2Key).catch(() => {});
+      if (a.r2Key) {
+        await deleteR2Object(a.r2Key).catch((err) => {
+          console.error('[R2] Failed to delete resource object:', a.r2Key, err);
+        });
+      }
     }
 
     await db.delete(resources).where(eq(resources.id, id));
