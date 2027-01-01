@@ -35,7 +35,8 @@ export default function Navbar() {
     if (
         pathname?.startsWith('/dashboard') ||
         pathname?.startsWith('/teacher') ||
-        pathname?.startsWith('/admin')
+        pathname?.startsWith('/admin') ||
+        pathname?.startsWith('/resources')
     ) {
         return null;
     }
@@ -82,22 +83,6 @@ export default function Navbar() {
                     <Link href="/#support" className={navLinkClass('/#support')}>
                         {locale === 'bn' ? 'যোগাযোগ' : 'Contact'}
                     </Link>
-                    {user && (user.role === 'teacher' || user.role === 'admin') && (
-                        <Link href="/teacher" className={navLinkClass('/teacher')}>
-                            <span className="inline-flex items-center gap-1.5">
-                                <GraduationCap className="h-4 w-4" />
-                                {t.nav.teacherPortal}
-                            </span>
-                        </Link>
-                    )}
-                    {user && user.role === 'admin' && (
-                        <Link href="/admin" className={navLinkClass('/admin')}>
-                            <span className="inline-flex items-center gap-1.5">
-                                <ShieldCheck className="h-4 w-4" />
-                                {t.nav.adminConsole}
-                            </span>
-                        </Link>
-                    )}
                 </nav>
 
                 {/* Desktop Right Controls */}

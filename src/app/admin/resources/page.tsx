@@ -2,14 +2,20 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { FolderOpen, Plus, Search, Trash2, UserPlus } from 'lucide-react';
+import { Loader2, FolderOpen, Plus, Search, Trash2, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { RelativeTime } from '@/components/shared/relative-time';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CustomSelect } from '@/components/ui/custom-select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { CardSkeleton } from '@/components/ui/skeleton';
 import {
@@ -40,6 +46,8 @@ export default function AdminResourcesPage() {
   const [resources, setResources] = useState<ResourceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [publishOpen, setPublishOpen] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [publishLabel, setPublishLabel] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [courseFilter, setCourseFilter] = useState('all');
   const [scopeFilter, setScopeFilter] = useState('all');
@@ -273,15 +281,41 @@ export default function AdminResourcesPage() {
           <DialogHeader>
             <DialogTitle>Post Resource</DialogTitle>
           </DialogHeader>
-          <div className="max-h-[75vh] overflow-y-auto px-1">
+          <div className="pb-4">
             <PublishResourceForm
               courses={courses}
+              formId="admin-post-resource-form"
+              hideHeader
+              hideSubmit
+              onUploadingChange={(busy, label) => {
+                setPublishing(busy);
+                setPublishLabel(label);
+              }}
               onPublished={() => {
                 setPublishOpen(false);
                 void load();
               }}
             />
           </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPublishOpen(false)}
+              className="rounded-full"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="admin-post-resource-form"
+              disabled={publishing}
+              className="rounded-full bg-sky-500 px-6 font-bold text-white shadow-md shadow-sky-500/25 hover:bg-sky-600"
+            >
+              {publishing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {publishLabel || 'Publish Resource'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

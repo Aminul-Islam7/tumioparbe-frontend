@@ -8,7 +8,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-[var(--tp-cta)] text-white shadow-[var(--tp-cta-glow)] hover:bg-[var(--tp-cta-hover)]',
+          'bg-[var(--tp-cta)] text-white shadow-md shadow-[#E6327C]/25 hover:bg-[var(--tp-cta-hover)]',
         secondary:
           'bg-[var(--tp-course-accent)] text-white shadow-md shadow-sky-500/20 hover:bg-sky-600',
         destructive:

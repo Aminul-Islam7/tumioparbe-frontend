@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { desc, eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { batchSchedules, batches, courses } from '@/db/schema';
 import { requireAdmin } from '@/lib/auth/rbac';
@@ -20,7 +20,7 @@ export async function GET(req: Request) {
         .from(batches)
         .innerJoin(courses, eq(batches.courseId, courses.id))
         .where(eq(batches.courseId, courseId))
-        .orderBy(desc(batches.createdAt))
+        .orderBy(asc(batches.createdAt))
     : await db
         .select({
           batch: batches,
@@ -29,7 +29,7 @@ export async function GET(req: Request) {
         })
         .from(batches)
         .innerJoin(courses, eq(batches.courseId, courses.id))
-        .orderBy(desc(batches.createdAt));
+        .orderBy(asc(batches.createdAt));
 
   const schedules = await db.select().from(batchSchedules);
 

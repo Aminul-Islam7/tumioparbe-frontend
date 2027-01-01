@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { batches, courses, enrollments, students } from '@/db/schema';
 import { requireUser } from '@/lib/auth/rbac';
@@ -25,7 +25,7 @@ export async function GET(req: Request) {
       .innerJoin(students, eq(enrollments.studentId, students.id))
       .innerJoin(courses, eq(enrollments.courseId, courses.id))
       .innerJoin(batches, eq(enrollments.batchId, batches.id))
-      .orderBy(desc(enrollments.enrolledAt));
+      .orderBy(asc(enrollments.enrolledAt));
   } else {
     const userStudents = await db
       .select({ id: students.id })
@@ -53,7 +53,7 @@ export async function GET(req: Request) {
           userStudents.map((s) => s.id)
         )
       )
-      .orderBy(desc(enrollments.enrolledAt));
+      .orderBy(asc(enrollments.enrolledAt));
   }
 
   const enriched = await Promise.all(

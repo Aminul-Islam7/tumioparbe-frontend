@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { desc, eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { formFields, forms } from '@/db/schema';
@@ -53,7 +53,7 @@ export async function GET() {
     .select()
     .from(forms)
     .where(eq(forms.isActive, true))
-    .orderBy(desc(forms.createdAt));
+    .orderBy(asc(forms.createdAt));
 
   return NextResponse.json({ forms: list });
 }

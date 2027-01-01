@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { desc, eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { membershipPlans, membershipSubscriptions } from '@/db/schema';
@@ -25,7 +25,7 @@ export async function GET() {
     .select()
     .from(membershipPlans)
     .where(eq(membershipPlans.isActive, true))
-    .orderBy(desc(membershipPlans.createdAt));
+    .orderBy(asc(membershipPlans.createdAt));
 
   const guard = await requireUser();
   const subscriptions = guard.ok

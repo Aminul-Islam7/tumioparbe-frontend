@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Check,
+  CloudUpload,
   File as FileIcon,
   FileAudio,
   FileImage,
@@ -12,7 +13,6 @@ import {
   Link2,
   Loader2,
   Search,
-  Upload,
   X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -101,9 +101,17 @@ const TYPE_META: Record<
 export function PublishResourceForm({
   courses,
   onPublished,
+  formId,
+  hideHeader = false,
+  hideSubmit = false,
+  onUploadingChange,
 }: {
   courses: ResourceCourseOption[];
   onPublished: () => void;
+  formId?: string;
+  hideHeader?: boolean;
+  hideSubmit?: boolean;
+  onUploadingChange?: (busy: boolean, label: string | null) => void;
 }) {
   const router = useRouter();
   const [courseId, setCourseId] = useState('');
@@ -428,21 +436,27 @@ export function PublishResourceForm({
     }
   };
 
-  return (
-    <div className="tp-surface-card space-y-5 rounded-3xl p-5 sm:p-7">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--tp-resource-soft)] text-[var(--tp-resource-accent)]">
-          <Upload className="h-5 w-5" />
-        </div>
-        <div>
-          <h2 className="text-lg font-extrabold text-[var(--tp-ink)]">Publish Resource</h2>
-          <p className="text-xs text-[var(--tp-ink-muted)]">
-            Share audio, video, PDF, images, or links with your students
-          </p>
-        </div>
-      </div>
+  useEffect(() => {
+    onUploadingChange?.(uploading, uploadStatus);
+  }, [uploading, uploadStatus, onUploadingChange]);
 
-      <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
+  return (
+    <div className={cn(hideHeader ? 'space-y-5' : 'tp-surface-card space-y-5 rounded-3xl p-5 sm:p-7')}>
+      {!hideHeader && (
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--tp-resource-soft)] text-[var(--tp-resource-accent)]">
+            <CloudUpload className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-lg font-extrabold text-[var(--tp-ink)]">Publish Resource</h2>
+            <p className="text-xs text-[var(--tp-ink-muted)]">
+              Share audio, video, PDF, images, or links with your students
+            </p>
+          </div>
+        </div>
+      )}
+
+      <form id={formId} noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
         {/* Multi-file Drag & Drop Zone (FIRST section) */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -491,7 +505,7 @@ export function PublishResourceForm({
                 e.target.value = '';
               }}
             />
-            <Upload className="h-10 w-10 text-[var(--tp-ink-muted)]" strokeWidth={1.6} />
+            <CloudUpload className="h-10 w-10 text-[var(--tp-ink-muted)]" strokeWidth={1.6} />
             <div>
               <p className="text-sm font-bold text-[var(--tp-ink)]">
                 Click or drag &amp; drop files here.
@@ -864,19 +878,23 @@ export function PublishResourceForm({
         </div>
 
         {/* Footer */}
-        <div className="space-y-3 border-t border-black/6 pt-4 dark:border-white/10">
-          <InlineFeedback status={feedback} />
-          <div className="flex items-center justify-end gap-3">
-            <Button
-              type="submit"
-              disabled={uploading}
-              className="h-11 rounded-full bg-sky-500 px-7 font-bold text-white shadow-md shadow-sky-500/25 hover:bg-sky-600"
-            >
-              {uploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {uploadStatus || 'Publish Resource'}
-            </Button>
+        {hideSubmit ? (
+          feedback && <InlineFeedback status={feedback} />
+        ) : (
+          <div className="space-y-3 border-t border-black/6 pt-4 dark:border-white/10">
+            <InlineFeedback status={feedback} />
+            <div className="flex items-center justify-end gap-3">
+              <Button
+                type="submit"
+                disabled={uploading}
+                className="h-11 rounded-full bg-sky-500 px-7 font-bold text-white shadow-md shadow-sky-500/25 hover:bg-sky-600"
+              >
+                {uploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {uploadStatus || 'Publish Resource'}
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
       </form>
 
       {/* Pre-upload Image / PDF Preview Modal */}

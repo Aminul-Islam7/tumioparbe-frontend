@@ -455,7 +455,7 @@ export default function HomePage() {
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
               <Link href={primaryCtaHref}>
-                <Button size="lg" className="h-12 rounded-full bg-white px-8 font-bold text-[#E6327C] hover:bg-white/95 shadow-lg">
+                <Button size="lg" className="h-12 rounded-full bg-white px-8 font-bold text-[#E6327C] hover:bg-white/95 shadow-lg shadow-black/15">
                   {primaryCtaLabel}
                 </Button>
               </Link>

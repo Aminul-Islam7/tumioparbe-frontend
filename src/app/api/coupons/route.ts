@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { desc, eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { coupons } from '@/db/schema';
@@ -20,7 +20,7 @@ export async function GET() {
   const guard = await requireAdmin();
   if (!guard.ok) return guard.response;
 
-  const list = await db.select().from(coupons).orderBy(desc(coupons.createdAt));
+  const list = await db.select().from(coupons).orderBy(asc(coupons.createdAt));
   return NextResponse.json({ coupons: list });
 }
 

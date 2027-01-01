@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { desc, eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { students } from '@/db/schema';
 import { requireUser } from '@/lib/auth/rbac';
@@ -14,7 +14,7 @@ export async function GET() {
     .select()
     .from(students)
     .where(eq(students.parentId, guard.session.user.id))
-    .orderBy(desc(students.createdAt));
+    .orderBy(asc(students.createdAt));
 
   return NextResponse.json({ students: list });
 }

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { desc, eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { batchSchedules, batches, coupons, courses, enrollments } from '@/db/schema';
 import { requireAdmin } from '@/lib/auth/rbac';
@@ -11,14 +11,14 @@ export async function GET(req: Request) {
   const includeAll = url.searchParams.get('all') === 'true';
 
   const allCourses = includeAll
-    ? await db.select().from(courses).orderBy(desc(courses.createdAt))
+    ? await db.select().from(courses).orderBy(asc(courses.createdAt))
     : await db
         .select()
         .from(courses)
         .where(eq(courses.isActive, true))
-        .orderBy(desc(courses.createdAt));
+        .orderBy(asc(courses.createdAt));
 
-  const allBatches = await db.select().from(batches);
+  const allBatches = await db.select().from(batches).orderBy(asc(batches.createdAt));
   const allSchedules = await db.select().from(batchSchedules);
   const allActiveEnrollments = await db
     .select({ courseId: enrollments.courseId, studentId: enrollments.studentId })

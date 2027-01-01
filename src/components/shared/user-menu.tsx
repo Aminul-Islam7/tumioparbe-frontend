@@ -5,16 +5,12 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  BookOpen,
   ChevronDown,
-  CreditCard,
-  Crown,
   GraduationCap,
   LayoutDashboard,
   LogOut,
   ShieldCheck,
   UserCircle,
-  Users,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useI18n } from '@/i18n/provider';
@@ -165,64 +161,22 @@ export function UserMenu({
 
           {/* Links */}
           <div className="space-y-0.5 p-2">
-            <Link href="/dashboard" onClick={() => setOpen(false)} className={itemClass} role="menuitem">
-              <LayoutDashboard className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
-              <span>{t.nav.dashboard}</span>
-            </Link>
-            <Link
-              href="/dashboard/courses"
-              onClick={() => setOpen(false)}
-              className={itemClass}
-              role="menuitem"
-            >
-              <BookOpen className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
-              <span>{t.nav.courses}</span>
-            </Link>
-            <Link
-              href="/dashboard/payments"
-              onClick={() => setOpen(false)}
-              className={itemClass}
-              role="menuitem"
-            >
-              <CreditCard className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
-              <span>{t.nav.payments}</span>
-            </Link>
-            {user.accountType !== 'self' && (
-              <Link
-                href="/dashboard/students"
-                onClick={() => setOpen(false)}
-                className={itemClass}
-                role="menuitem"
-              >
-                <Users className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
-                <span>{t.nav.students}</span>
-              </Link>
-            )}
-            <Link
-              href="/dashboard/memberships"
-              onClick={() => setOpen(false)}
-              className={itemClass}
-              role="menuitem"
-            >
-              <Crown className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
-              <span>{t.nav.memberships}</span>
-            </Link>
-            <Link href={profileHref} onClick={() => setOpen(false)} className={itemClass} role="menuitem">
-              <UserCircle className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
-              <span>{locale === 'bn' ? 'অ্যাকাউন্ট সেটিংস' : 'Account Settings'}</span>
-            </Link>
-            {(user.role === 'teacher' || user.role === 'admin') && (
-              <Link href="/teacher" onClick={() => setOpen(false)} className={itemClass} role="menuitem">
-                <GraduationCap className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
-                <span>{t.nav.teacherPortal}</span>
-              </Link>
-            )}
             {user.role === 'admin' && (
               <Link href="/admin" onClick={() => setOpen(false)} className={itemClass} role="menuitem">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
                 <span>{t.nav.adminConsole}</span>
               </Link>
             )}
+            {(user.role === 'teacher' || user.role === 'admin') && (
+              <Link href="/teacher" onClick={() => setOpen(false)} className={itemClass} role="menuitem">
+                <GraduationCap className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
+                <span>{t.nav.teacherPortal}</span>
+              </Link>
+            )}
+            <Link href="/dashboard" onClick={() => setOpen(false)} className={itemClass} role="menuitem">
+              <LayoutDashboard className="h-4 w-4 shrink-0 text-[var(--tp-ink-muted)]" />
+              <span>{locale === 'bn' ? 'প্যারেন্ট ভিউ' : 'Parent View'}</span>
+            </Link>
           </div>
 
           <div className="border-t border-slate-200/70 dark:border-slate-800/80" />
