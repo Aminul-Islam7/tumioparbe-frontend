@@ -37,7 +37,8 @@ export interface ResourceCardItem {
   authorName?: string | null;
   title: string;
   description: string | null;
-  enrollmentScopeMode?: string;
+  enrollmentScopeMode?: 'dynamic_all' | 'snapshot_current' | string;
+  missingNewcomerCount?: number;
   publishedAt: string;
   attachments: ResourceCardAttachment[];
 }
@@ -53,12 +54,10 @@ function getFormatIcon(mediaType?: string) {
 export function ResourceCard({
   resource,
   locale = 'en',
-  showScopeBadge = false,
   actions,
 }: {
   resource: ResourceCardItem;
   locale?: string;
-  showScopeBadge?: boolean;
   actions?: React.ReactNode;
 }) {
   const [viewerAtt, setViewerAtt] = useState<ResourceCardAttachment | null>(null);
@@ -86,15 +85,6 @@ export function ResourceCard({
             <div className="flex flex-wrap items-center gap-1.5">
               {courseLabel && <Badge variant="course">{courseLabel}</Badge>}
               {batchLabel && <Badge variant="secondary">{batchLabel}</Badge>}
-              {showScopeBadge && resource.enrollmentScopeMode && (
-                <Badge
-                  variant={
-                    resource.enrollmentScopeMode === 'snapshot_current' ? 'warning' : 'success'
-                  }
-                >
-                  {resource.enrollmentScopeMode === 'snapshot_current' ? 'Snapshot' : 'Dynamic'}
-                </Badge>
-              )}
             </div>
 
             <Link

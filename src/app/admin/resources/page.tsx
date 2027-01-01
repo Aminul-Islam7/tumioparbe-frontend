@@ -1,8 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FolderOpen, Loader2, Plus, Search, Trash2, UserPlus } from 'lucide-react';
+import { FolderOpen, Loader2, Plus, Search, Shield, Trash2, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
+import {
+  SyncNewcomersDialog,
+  UpdateAccessDialog,
+} from '@/components/shared/resource-access-dialogs';
 import { ResourceCard, type ResourceCardItem } from '@/components/shared/resource-card';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -30,8 +34,9 @@ export default function AdminResourcesPage() {
   const [publishLabel, setPublishLabel] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [courseFilter, setCourseFilter] = useState('all');
-  const [scopeFilter, setScopeFilter] = useState('all');
   const [sortBy, setSortBy] = useState('oldest');
+  const [syncTarget, setSyncTarget] = useState<ResourceCardItem | null>(null);
+  const [accessTarget, setAccessTarget] = useState<ResourceCardItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ResourceCardItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -71,7 +76,6 @@ export default function AdminResourcesPage() {
     const q = query.trim().toLowerCase();
     const list = resources.filter((r) => {
       if (courseFilter !== 'all' && r.courseId !== courseFilter) return false;
-      if (scopeFilter !== 'all' && r.enrollmentScopeMode !== scopeFilter) return false;
       if (!q) return true;
       return (
         r.title.toLowerCase().includes(q) ||
@@ -91,17 +95,7 @@ export default function AdminResourcesPage() {
       }
       return new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime();
     });
-  }, [resources, query, courseFilter, scopeFilter, sortBy]);
-
-  const syncNewcomers = async (id: string) => {
-    const res = await fetch(`/api/resources/${id}/sync-newcomers`, { method: 'POST' });
-    const d = await res.json();
-    if (res.ok) {
-      toast.success(`Granted access to ${d.syncedCount ?? 0} newcomer(s).`);
-    } else {
-      toast.error(d.error || 'Could not sync newcomers.');
-    }
-  };
+  }, [resources, query, courseFilter, sortBy]);
 
   const confirmDeleteResource = async () => {
     if (!deleteTarget) return;
@@ -126,7 +120,7 @@ export default function AdminResourcesPage() {
 
   return (
     <div className="space-y-5">
-      {/* Toolbar: Search, Filters, Sort & Post Resource Button */}
+      {/* Toolbar: Search, Course Filter, Sort & Post Resource Button */}
       <div className="tp-surface-card flex flex-col gap-3 rounded-3xl p-4 lg:flex-row lg:items-center">
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--tp-ink-muted)]" />
@@ -150,18 +144,6 @@ export default function AdminResourcesPage() {
             size="sm"
             className="w-36"
             triggerClassName="h-10 rounded-full"
-            value={scopeFilter}
-            onChange={setScopeFilter}
-            options={[
-              { value: 'all', label: 'All Scopes' },
-              { value: 'dynamic_all', label: 'Dynamic' },
-              { value: 'snapshot_current', label: 'Snapshot' },
-            ]}
-          />
-          <CustomSelect
-            size="sm"
-            className="w-36"
-            triggerClassName="h-10 rounded-full"
             value={sortBy}
             onChange={setSortBy}
             options={[
@@ -179,7 +161,7 @@ export default function AdminResourcesPage() {
         </div>
       </div>
 
-      {/* Resource Cards with Direct Previews */}
+      {/* Resource Cards */}
       {filtered.length === 0 ? (
         <div className="tp-surface-card rounded-3xl p-12 text-center">
           <FolderOpen className="mx-auto mb-3 h-10 w-10 text-[var(--tp-ink-muted)]/60" />
@@ -194,19 +176,26 @@ export default function AdminResourcesPage() {
             <ResourceCard
               key={r.id}
               resource={r}
-              showScopeBadge
               actions={
                 <>
-                  {r.enrollmentScopeMode === 'snapshot_current' && (
+                  {(r.missingNewcomerCount ?? 0) > 0 && (
                     <Button
                       size="sm"
                       variant="outline"
                       className="h-8 rounded-full px-3 text-xs"
-                      onClick={() => void syncNewcomers(r.id)}
+                      onClick={() => setSyncTarget(r)}
                     >
-                      <UserPlus className="mr-1 h-3.5 w-3.5" /> Sync
+                      <UserPlus className="mr-1 h-3.5 w-3.5" /> Sync ({r.missingNewcomerCount})
                     </Button>
                   )}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 rounded-full px-3 text-xs"
+                    onClick={() => setAccessTarget(r)}
+                  >
+                    <Shield className="mr-1 h-3.5 w-3.5" /> Access
+                  </Button>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -269,6 +258,31 @@ export default function AdminResourcesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <SyncNewcomersDialog
+        resourceId={syncTarget?.id ?? null}
+        resourceTitle={syncTarget?.title}
+        open={Boolean(syncTarget)}
+        onOpenChange={(open) => !open && setSyncTarget(null)}
+        onSynced={(count) => {
+          toast.success(`Granted access to ${count} new student(s).`);
+          void load();
+        }}
+      />
+
+      <UpdateAccessDialog
+        resourceId={accessTarget?.id ?? null}
+        resourceTitle={accessTarget?.title}
+        currentMode={
+          accessTarget?.enrollmentScopeMode === 'dynamic_all' ? 'dynamic_all' : 'snapshot_current'
+        }
+        open={Boolean(accessTarget)}
+        onOpenChange={(open) => !open && setAccessTarget(null)}
+        onUpdated={() => {
+          toast.success('Access updated.');
+          void load();
+        }}
+      />
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

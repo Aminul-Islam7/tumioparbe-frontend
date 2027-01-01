@@ -101,10 +101,30 @@ export async function GET(req: Request) {
   if (rows.length === 0) return NextResponse.json({ resources: [] });
 
   const ids = rows.map((r) => r.resource.id);
-  const [atts, grants, allBatches] = await Promise.all([
+  const [atts, grants, allBatches, snapshots, activeEnrs] = await Promise.all([
     db.select().from(resourceAttachments).where(inArray(resourceAttachments.resourceId, ids)),
     db.select().from(resourceGrants).where(inArray(resourceGrants.resourceId, ids)),
     db.select({ id: batches.id, name: batches.name }).from(batches),
+    db
+      .select({
+        resourceId: resourceStudentSnapshots.resourceId,
+        studentId: resourceStudentSnapshots.studentId,
+      })
+      .from(resourceStudentSnapshots)
+      .where(
+        and(
+          inArray(resourceStudentSnapshots.resourceId, ids),
+          eq(resourceStudentSnapshots.isRevoked, false)
+        )
+      ),
+    db
+      .select({
+        courseId: enrollments.courseId,
+        batchId: enrollments.batchId,
+        studentId: enrollments.studentId,
+      })
+      .from(enrollments)
+      .where(eq(enrollments.isActive, true)),
   ]);
 
   const batchMap = new Map(allBatches.map((b) => [b.id, b.name]));
@@ -120,6 +140,27 @@ export async function GET(req: Request) {
             .map((g) => batchMap.get(g.batchId!)!)
         )
       );
+
+      let missingNewcomerCount = 0;
+      if (r.enrollmentScopeMode === 'snapshot_current') {
+        const hasCourseGrant = rGrants.some((g) => g.targetType === 'course');
+        const batchIds = new Set(
+          rGrants.filter((g) => g.targetType === 'batch' && g.batchId).map((g) => g.batchId!)
+        );
+        if (hasCourseGrant || batchIds.size > 0) {
+          const snapSet = new Set(
+            snapshots.filter((s) => s.resourceId === r.id).map((s) => s.studentId)
+          );
+          const missingSet = new Set<string>();
+          for (const e of activeEnrs) {
+            const matches = hasCourseGrant ? e.courseId === r.courseId : batchIds.has(e.batchId);
+            if (matches && !snapSet.has(e.studentId)) {
+              missingSet.add(e.studentId);
+            }
+          }
+          missingNewcomerCount = missingSet.size;
+        }
+      }
 
       const enrichedAtts = await Promise.all(
         atts
@@ -152,6 +193,7 @@ export async function GET(req: Request) {
         courseNameBn,
         authorName,
         batchNames,
+        missingNewcomerCount,
         attachments: enrichedAtts,
         grants: rGrants,
       };

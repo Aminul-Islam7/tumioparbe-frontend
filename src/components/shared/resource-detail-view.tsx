@@ -17,23 +17,20 @@ import {
   Loader2,
   Maximize2,
   Pencil,
+  Share2,
+  Shield,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { Input, Textarea } from '@/components/ui/input';
 import { CardSkeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { MediaFullscreenViewer } from '@/components/shared/image-zoom-viewer';
+import { UpdateAccessDialog } from '@/components/shared/resource-access-dialogs';
 import { RelativeTime } from '@/components/shared/relative-time';
 import { compressImagePreservingResolution } from '@/lib/storage/compress-image';
 import { cn } from '@/lib/utils';
@@ -101,15 +98,16 @@ export function ResourceDetailView({
   const [fullScreenAtt, setFullScreenAtt] = useState<ResourceDetailAttachment | null>(null);
   const [addingFiles, setAddingFiles] = useState(false);
   const [actionFeedback, setActionFeedback] = useState<FeedbackState | null>(null);
+  const [accessOpen, setAccessOpen] = useState(false);
 
-  const [editOpen, setEditOpen] = useState(false);
-  const [editTitle, setEditTitle] = useState('');
-  const [editDesc, setEditDesc] = useState('');
-  const [editAllowFuture, setEditAllowFuture] = useState(false);
-  const [editAttDownloads, setEditAttDownloads] = useState<Record<string, boolean>>({});
-  const [removeAttIds, setRemoveAttIds] = useState<string[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [editFeedback, setEditFeedback] = useState<FeedbackState | null>(null);
+  // Inline title & description editing
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState('');
+  const [savingTitle, setSavingTitle] = useState(false);
+
+  const [editingDesc, setEditingDesc] = useState(false);
+  const [descDraft, setDescDraft] = useState('');
+  const [savingDesc, setSavingDesc] = useState(false);
 
   const isStaff = user?.role === 'admin' || user?.role === 'teacher';
   const resolvedBack =
@@ -140,6 +138,51 @@ export function ResourceDetailView({
     void loadResource();
   }, [loadResource]);
 
+  const handleSaveTitle = async () => {
+    if (!resource || titleDraft.trim().length < 2) {
+      setActionFeedback({ type: 'error', message: 'Title must be at least 2 characters.' });
+      return;
+    }
+    setSavingTitle(true);
+    setActionFeedback(null);
+    try {
+      const res = await fetch(`/api/resources/${resource.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: titleDraft.trim() }),
+      });
+      if (!res.ok) {
+        setActionFeedback({ type: 'error', message: 'Could not update title.' });
+        return;
+      }
+      setEditingTitle(false);
+      await loadResource();
+    } finally {
+      setSavingTitle(false);
+    }
+  };
+
+  const handleSaveDesc = async () => {
+    if (!resource) return;
+    setSavingDesc(true);
+    setActionFeedback(null);
+    try {
+      const res = await fetch(`/api/resources/${resource.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ description: descDraft.trim() || null }),
+      });
+      if (!res.ok) {
+        setActionFeedback({ type: 'error', message: 'Could not update description.' });
+        return;
+      }
+      setEditingDesc(false);
+      await loadResource();
+    } finally {
+      setSavingDesc(false);
+    }
+  };
+
   const handleToggleDownload = async (att: ResourceDetailAttachment, nextVal: boolean) => {
     if (!resource) return;
     setResource({
@@ -154,18 +197,6 @@ export function ResourceDetailView({
       body: JSON.stringify({
         attachmentUpdates: [{ id: att.id, allowDownload: nextVal }],
       }),
-    });
-    void loadResource();
-  };
-
-  const handleToggleFutureScope = async (allowFuture: boolean) => {
-    if (!resource) return;
-    const nextMode = allowFuture ? 'dynamic_all' : 'snapshot_current';
-    setResource({ ...resource, enrollmentScopeMode: nextMode });
-    await fetch(`/api/resources/${resource.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enrollmentScopeMode: nextMode }),
     });
     void loadResource();
   };
@@ -253,61 +284,6 @@ export function ResourceDetailView({
     }
   };
 
-  const openEditModal = () => {
-    if (!resource) return;
-    setEditTitle(resource.title);
-    setEditDesc(resource.description || '');
-    setEditAllowFuture(resource.enrollmentScopeMode === 'dynamic_all');
-    const dlMap: Record<string, boolean> = {};
-    for (const a of resource.attachments) {
-      dlMap[a.id] = Boolean(a.allowDownload);
-    }
-    setEditAttDownloads(dlMap);
-    setRemoveAttIds([]);
-    setEditFeedback(null);
-    setEditOpen(true);
-  };
-
-  const handleSaveEdit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!resource) return;
-    if (editTitle.trim().length < 2) {
-      setEditFeedback({ type: 'error', message: 'Title must be at least 2 characters.' });
-      return;
-    }
-    setSaving(true);
-    setEditFeedback(null);
-    try {
-      const remaining = resource.attachments.filter((a) => !removeAttIds.includes(a.id));
-      const res = await fetch(`/api/resources/${resource.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: editTitle.trim(),
-          description: editDesc.trim() || null,
-          enrollmentScopeMode: editAllowFuture ? 'dynamic_all' : 'snapshot_current',
-          allowDownload: remaining.some((a) => Boolean(editAttDownloads[a.id])),
-          attachmentUpdates: remaining.map((a) => ({
-            id: a.id,
-            allowDownload: Boolean(editAttDownloads[a.id]),
-          })),
-          removeAttachmentIds: removeAttIds,
-        }),
-      });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setEditFeedback({ type: 'error', message: d.error || 'Could not save changes.' });
-        return;
-      }
-      setEditOpen(false);
-      await loadResource();
-    } catch {
-      setEditFeedback({ type: 'error', message: 'Network error while saving.' });
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const handleCopyLink = async () => {
     try {
       const shareUrl = `${window.location.origin}/resources/${resourceId}`;
@@ -315,8 +291,26 @@ export function ResourceDetailView({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // ignore clipboard errors
+      // ignore
     }
+  };
+
+  const handleShare = async () => {
+    if (!resource) return;
+    const shareUrl = `${window.location.origin}/resources/${resourceId}`;
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({
+          title: resource.title,
+          text: resource.description || `Check out "${resource.title}" on Tumio Parbe`,
+          url: shareUrl,
+        });
+        return;
+      } catch {
+        // user cancelled or unavailable, fallback to copy
+      }
+    }
+    await handleCopyLink();
   };
 
   if (loading) return <CardSkeleton />;
@@ -376,11 +370,21 @@ export function ResourceDetailView({
               type="button"
               variant="outline"
               size="sm"
-              onClick={openEditModal}
+              onClick={() => setAccessOpen(true)}
               className="rounded-full px-3.5 text-xs font-semibold"
             >
-              <Pencil className="mr-1.5 h-3.5 w-3.5" />
-              Edit
+              <Shield className="mr-1.5 h-3.5 w-3.5" />
+              Update Access
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleShare()}
+              className="rounded-full px-3.5 text-xs font-semibold"
+            >
+              <Share2 className="mr-1.5 h-3.5 w-3.5" />
+              Share
             </Button>
             <Button
               type="button"
@@ -405,7 +409,7 @@ export function ResourceDetailView({
         )}
       </div>
 
-      {/* Minimal Header */}
+      {/* Minimal Header with inline pencil editing */}
       <div className="space-y-1.5 px-1">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="course">{resource.courseName}</Badge>
@@ -415,22 +419,56 @@ export function ResourceDetailView({
                 {bn}
               </Badge>
             ))}
-          {isStaff && (
-            <label className="ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--tp-surface-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--tp-ink-muted)]">
-              <span>Future students</span>
-              <Switch
-                checked={resource.enrollmentScopeMode === 'dynamic_all'}
-                onCheckedChange={(v) => void handleToggleFutureScope(v)}
-              />
-            </label>
-          )}
         </div>
-        <div className="flex items-center gap-2.5 pt-1">
-          {SingleIcon && (
-            <SingleIcon className="h-6 w-6 shrink-0 text-[var(--tp-resource-accent)]" />
-          )}
-          <h1 className="text-2xl font-extrabold text-[var(--tp-ink)]">{resource.title}</h1>
-        </div>
+
+        {/* Title + Inline Pencil */}
+        {editingTitle ? (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <Input
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              className="h-10 max-w-lg text-lg font-bold"
+              autoFocus
+            />
+            <Button
+              size="sm"
+              disabled={savingTitle}
+              onClick={() => void handleSaveTitle()}
+              className="rounded-full px-4"
+            >
+              {savingTitle ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Save'}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setEditingTitle(false)}
+              className="h-8 w-8 rounded-full p-0"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 pt-1">
+            {SingleIcon && (
+              <SingleIcon className="h-6 w-6 shrink-0 text-[var(--tp-resource-accent)]" />
+            )}
+            <h1 className="text-2xl font-extrabold text-[var(--tp-ink)]">{resource.title}</h1>
+            {isStaff && (
+              <button
+                type="button"
+                aria-label="Edit title"
+                onClick={() => {
+                  setTitleDraft(resource.title);
+                  setEditingTitle(true);
+                }}
+                className="rounded-full p-1.5 text-[var(--tp-ink-muted)] transition-colors hover:bg-[var(--tp-surface-subtle)] hover:text-[var(--tp-ink)]"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--tp-ink-muted)]">
           {resource.authorName && (
             <>
@@ -439,12 +477,78 @@ export function ResourceDetailView({
             </>
           )}
           <RelativeTime date={resource.publishedAt} />
+          {isStaff && (
+            <>
+              <span>•</span>
+              <span>
+                {resource.enrollmentScopeMode === 'dynamic_all'
+                  ? 'Available to future students'
+                  : 'Not available to future students'}
+              </span>
+            </>
+          )}
         </div>
-        {resource.description && (
-          <p className="max-w-3xl whitespace-pre-wrap pt-1 text-sm leading-relaxed text-[var(--tp-ink-muted)]">
-            {resource.description}
-          </p>
-        )}
+
+        {/* Description + Inline Pencil */}
+        {editingDesc ? (
+          <div className="max-w-2xl space-y-2 pt-2">
+            <Textarea
+              rows={3}
+              value={descDraft}
+              onChange={(e) => setDescDraft(e.target.value)}
+              placeholder="Add description or practice notes..."
+              autoFocus
+            />
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                disabled={savingDesc}
+                onClick={() => void handleSaveDesc()}
+                className="rounded-full px-4"
+              >
+                {savingDesc ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Save'}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setEditingDesc(false)}
+                className="rounded-full px-4"
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : resource.description ? (
+          <div className="flex items-start gap-2 pt-1">
+            <p className="max-w-3xl whitespace-pre-wrap text-sm leading-relaxed text-[var(--tp-ink-muted)]">
+              {resource.description}
+            </p>
+            {isStaff && (
+              <button
+                type="button"
+                aria-label="Edit description"
+                onClick={() => {
+                  setDescDraft(resource.description || '');
+                  setEditingDesc(true);
+                }}
+                className="mt-0.5 shrink-0 rounded-full p-1 text-[var(--tp-ink-muted)] transition-colors hover:bg-[var(--tp-surface-subtle)] hover:text-[var(--tp-ink)]"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        ) : isStaff ? (
+          <button
+            type="button"
+            onClick={() => {
+              setDescDraft('');
+              setEditingDesc(true);
+            }}
+            className="inline-flex items-center gap-1 pt-1 text-xs font-medium text-[var(--tp-ink-muted)] hover:text-[var(--tp-ink)]"
+          >
+            <Pencil className="h-3 w-3" /> Add description
+          </button>
+        ) : null}
       </div>
 
       {actionFeedback && <InlineFeedback status={actionFeedback} />}
@@ -561,103 +665,15 @@ export function ResourceDetailView({
         })}
       </div>
 
-      {/* Edit Resource Modal */}
-      <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Edit Resource</DialogTitle>
-          </DialogHeader>
-          <form id="edit-resource-form" onSubmit={handleSaveEdit} className="space-y-4 pb-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-resource-title">Title</Label>
-              <Input
-                id="edit-resource-title"
-                value={editTitle}
-                onChange={(e) => setEditTitle(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-resource-desc">Description</Label>
-              <Textarea
-                id="edit-resource-desc"
-                rows={3}
-                value={editDesc}
-                onChange={(e) => setEditDesc(e.target.value)}
-                placeholder="Optional notes..."
-              />
-            </div>
-            <div className="flex items-center justify-between rounded-2xl bg-[var(--tp-surface-subtle)] px-4 py-3">
-              <span className="text-xs font-semibold text-[var(--tp-ink)]">
-                Also give access to future students
-              </span>
-              <Switch checked={editAllowFuture} onCheckedChange={setEditAllowFuture} />
-            </div>
-            {resource.attachments.filter((a) => !removeAttIds.includes(a.id)).length > 0 && (
-              <div className="space-y-2">
-                <Label>Files</Label>
-                <div className="space-y-2">
-                  {resource.attachments
-                    .filter((a) => !removeAttIds.includes(a.id))
-                    .map((att) => (
-                      <div
-                        key={att.id}
-                        className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--tp-surface-subtle)] px-3.5 py-2.5 text-xs"
-                      >
-                        <span className="min-w-0 truncate font-semibold text-[var(--tp-ink)]">
-                          {att.fileName}
-                        </span>
-                        <div className="flex shrink-0 items-center gap-3">
-                          {!att.externalUrl && (
-                            <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--tp-ink-muted)]">
-                              <span>Download</span>
-                              <Switch
-                                checked={Boolean(editAttDownloads[att.id])}
-                                onCheckedChange={(v) =>
-                                  setEditAttDownloads((prev) => ({ ...prev, [att.id]: v }))
-                                }
-                              />
-                            </label>
-                          )}
-                          <button
-                            type="button"
-                            aria-label="Remove attachment"
-                            onClick={() => setRemoveAttIds((prev) => [...prev, att.id])}
-                            className="text-red-500 hover:text-red-600"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              </div>
-            )}
-            {editFeedback && <InlineFeedback status={editFeedback} />}
-          </form>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setEditOpen(false)}
-              className="rounded-full"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              form="edit-resource-form"
-              disabled={saving}
-              className="rounded-full"
-            >
-              {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-              Save Changes
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <UpdateAccessDialog
+        resourceId={resource.id}
+        resourceTitle={resource.title}
+        currentMode={resource.enrollmentScopeMode}
+        open={accessOpen}
+        onOpenChange={setAccessOpen}
+        onUpdated={() => void loadResource()}
+      />
 
-      {/* Same-tab Full-Size Viewer (Ctrl+Scroll, pinch zoom, pointer-centered, drag pan, 1x–16x) */}
       {fullScreenAtt && (fullScreenAtt.viewUrl || fullScreenAtt.externalUrl) && (
         <MediaFullscreenViewer
           attachment={fullScreenAtt}

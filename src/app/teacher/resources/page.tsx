@@ -1,8 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Trash2, UserPlus } from 'lucide-react';
+import { Shield, Trash2, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
+import {
+  SyncNewcomersDialog,
+  UpdateAccessDialog,
+} from '@/components/shared/resource-access-dialogs';
 import { ResourceCard, type ResourceCardItem } from '@/components/shared/resource-card';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -22,6 +26,8 @@ interface TeacherBatch {
 export default function TeacherResourcesPage() {
   const [batches, setBatches] = useState<TeacherBatch[]>([]);
   const [resources, setResources] = useState<ResourceCardItem[]>([]);
+  const [syncTarget, setSyncTarget] = useState<ResourceCardItem | null>(null);
+  const [accessTarget, setAccessTarget] = useState<ResourceCardItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ResourceCardItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -77,25 +83,26 @@ export default function TeacherResourcesPage() {
           <ResourceCard
             key={r.id}
             resource={r}
-            showScopeBadge
             actions={
               <>
-                {r.enrollmentScopeMode === 'snapshot_current' && (
+                {(r.missingNewcomerCount ?? 0) > 0 && (
                   <Button
                     size="sm"
                     variant="outline"
                     className="h-8 rounded-full px-3 text-xs"
-                    onClick={async () => {
-                      const res = await fetch(`/api/resources/${r.id}/sync-newcomers`, {
-                        method: 'POST',
-                      });
-                      const d = await res.json();
-                      toast.success(`Synced ${d.syncedCount ?? 0} newcomer(s).`);
-                    }}
+                    onClick={() => setSyncTarget(r)}
                   >
-                    <UserPlus className="mr-1 h-3.5 w-3.5" /> Sync
+                    <UserPlus className="mr-1 h-3.5 w-3.5" /> Sync ({r.missingNewcomerCount})
                   </Button>
                 )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-full px-3 text-xs"
+                  onClick={() => setAccessTarget(r)}
+                >
+                  <Shield className="mr-1 h-3.5 w-3.5" /> Access
+                </Button>
                 <Button
                   size="sm"
                   variant="ghost"
@@ -113,6 +120,31 @@ export default function TeacherResourcesPage() {
           />
         ))}
       </div>
+
+      <SyncNewcomersDialog
+        resourceId={syncTarget?.id ?? null}
+        resourceTitle={syncTarget?.title}
+        open={Boolean(syncTarget)}
+        onOpenChange={(open) => !open && setSyncTarget(null)}
+        onSynced={(count) => {
+          toast.success(`Granted access to ${count} new student(s).`);
+          void load();
+        }}
+      />
+
+      <UpdateAccessDialog
+        resourceId={accessTarget?.id ?? null}
+        resourceTitle={accessTarget?.title}
+        currentMode={
+          accessTarget?.enrollmentScopeMode === 'dynamic_all' ? 'dynamic_all' : 'snapshot_current'
+        }
+        open={Boolean(accessTarget)}
+        onOpenChange={(open) => !open && setAccessTarget(null)}
+        onUpdated={() => {
+          toast.success('Access updated.');
+          void load();
+        }}
+      />
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
