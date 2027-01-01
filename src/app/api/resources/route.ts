@@ -131,12 +131,11 @@ export async function GET(req: Request) {
             let downloadUrl: string | null = null;
             if (a.r2Key && r2Ready) {
               viewUrl = await createPresignedReadUrl({ key: a.r2Key }).catch(() => null);
-              if (allowDl) {
-                downloadUrl = await createPresignedReadUrl({
-                  key: a.r2Key,
-                  downloadFileName: a.fileName,
-                }).catch(() => null);
-              }
+              // Teachers & admins can always download regardless of student toggle
+              downloadUrl = await createPresignedReadUrl({
+                key: a.r2Key,
+                downloadFileName: a.fileName,
+              }).catch(() => null);
             }
             return {
               ...a,

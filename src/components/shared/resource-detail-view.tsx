@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
   Check,
+  CloudUpload,
   Copy,
   Download,
   ExternalLink,
@@ -13,13 +14,10 @@ import {
   FileImage,
   FileText,
   FileVideo,
-  Info,
   Loader2,
   Maximize2,
   Pencil,
-  RotateCcw,
   Trash2,
-  X,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { Badge } from '@/components/ui/badge';
@@ -35,7 +33,9 @@ import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedb
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { CardSkeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
+import { MediaFullscreenViewer } from '@/components/shared/image-zoom-viewer';
 import { RelativeTime } from '@/components/shared/relative-time';
+import { compressImagePreservingResolution } from '@/lib/storage/compress-image';
 import { cn } from '@/lib/utils';
 
 interface ResourceDetailAttachment {
@@ -54,8 +54,9 @@ interface ResourceDetailData {
   title: string;
   description: string | null;
   courseName: string;
+  batchNames?: string[];
   authorName: string | null;
-  enrollmentScopeMode: string;
+  enrollmentScopeMode: 'dynamic_all' | 'snapshot_current';
   publishedAt: string;
   attachments: ResourceDetailAttachment[];
 }
@@ -68,11 +69,20 @@ function getIcon(mediaType: string) {
   return FileIcon;
 }
 
-function formatBytes(bytes: number | null): string | null {
-  if (!bytes || bytes <= 0) return null;
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+function detectMediaType(file: File): 'audio' | 'video' | 'image' | 'pdf' | 'file' {
+  const mime = (file.type || '').toLowerCase();
+  const ext = file.name.split('.').pop()?.toLowerCase() || '';
+  if (mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(ext)) {
+    return 'image';
+  }
+  if (mime.startsWith('audio/') || ['mp3', 'wav', 'm4a', 'ogg', 'aac'].includes(ext)) {
+    return 'audio';
+  }
+  if (mime.startsWith('video/') || ['mp4', 'webm', 'mov'].includes(ext)) {
+    return 'video';
+  }
+  if (mime === 'application/pdf' || ext === 'pdf') return 'pdf';
+  return 'file';
 }
 
 export function ResourceDetailView({
@@ -83,17 +93,19 @@ export function ResourceDetailView({
   backHref?: string;
 }) {
   const { user } = useAuth();
+  const addFileInputRef = useRef<HTMLInputElement>(null);
   const [resource, setResource] = useState<ResourceDetailData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [fullScreenAtt, setFullScreenAtt] = useState<ResourceDetailAttachment | null>(null);
-  const [showInfo, setShowInfo] = useState(false);
-  const [zoom, setZoom] = useState(1);
+  const [addingFiles, setAddingFiles] = useState(false);
+  const [actionFeedback, setActionFeedback] = useState<FeedbackState | null>(null);
 
   const [editOpen, setEditOpen] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editDesc, setEditDesc] = useState('');
+  const [editAllowFuture, setEditAllowFuture] = useState(false);
   const [editAttDownloads, setEditAttDownloads] = useState<Record<string, boolean>>({});
   const [removeAttIds, setRemoveAttIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -128,12 +140,6 @@ export function ResourceDetailView({
     void loadResource();
   }, [loadResource]);
 
-  const openFullScreen = (att: ResourceDetailAttachment) => {
-    setFullScreenAtt(att);
-    setShowInfo(false);
-    setZoom(1);
-  };
-
   const handleToggleDownload = async (att: ResourceDetailAttachment, nextVal: boolean) => {
     if (!resource) return;
     setResource({
@@ -142,18 +148,26 @@ export function ResourceDetailView({
         a.id === att.id ? { ...a, allowDownload: nextVal } : a
       ),
     });
-    const res = await fetch(`/api/resources/${resource.id}`, {
+    await fetch(`/api/resources/${resource.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         attachmentUpdates: [{ id: att.id, allowDownload: nextVal }],
       }),
     });
-    if (!res.ok) {
-      void loadResource();
-    } else {
-      void loadResource();
-    }
+    void loadResource();
+  };
+
+  const handleToggleFutureScope = async (allowFuture: boolean) => {
+    if (!resource) return;
+    const nextMode = allowFuture ? 'dynamic_all' : 'snapshot_current';
+    setResource({ ...resource, enrollmentScopeMode: nextMode });
+    await fetch(`/api/resources/${resource.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enrollmentScopeMode: nextMode }),
+    });
+    void loadResource();
   };
 
   const handleQuickDeleteAttachment = async (attId: string) => {
@@ -165,6 +179,77 @@ export function ResourceDetailView({
     });
     if (res.ok) {
       void loadResource();
+    } else {
+      setActionFeedback({ type: 'error', message: 'Could not remove file.' });
+    }
+  };
+
+  const handleAddFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0 || !resource) return;
+    setAddingFiles(true);
+    setActionFeedback(null);
+    try {
+      const added: Array<Record<string, unknown>> = [];
+      for (const rawFile of Array.from(fileList)) {
+        const mediaType = detectMediaType(rawFile);
+        const fileToUpload =
+          mediaType === 'image' ? await compressImagePreservingResolution(rawFile) : rawFile;
+
+        const pre = await fetch('/api/resources/presign', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fileName: fileToUpload.name,
+            contentType: fileToUpload.type || 'application/octet-stream',
+            fileSizeBytes: fileToUpload.size,
+            folder: 'resources',
+          }),
+        });
+        const preData = await pre.json();
+        if (!pre.ok) {
+          setActionFeedback({
+            type: 'error',
+            message: preData.error || `Could not prepare upload for "${rawFile.name}".`,
+          });
+          return;
+        }
+        const put = await fetch(preData.uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': fileToUpload.type || 'application/octet-stream' },
+          body: fileToUpload,
+        });
+        if (!put.ok) {
+          setActionFeedback({
+            type: 'error',
+            message: `Upload failed for "${rawFile.name}".`,
+          });
+          return;
+        }
+        added.push({
+          mediaType,
+          fileName: fileToUpload.name,
+          mimeType: fileToUpload.type || 'application/octet-stream',
+          fileSizeBytes: fileToUpload.size,
+          r2Key: preData.key,
+          allowDownload: false,
+        });
+      }
+
+      const patchRes = await fetch(`/api/resources/${resource.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ addAttachments: added }),
+      });
+      if (!patchRes.ok) {
+        setActionFeedback({ type: 'error', message: 'Could not save uploaded files.' });
+        return;
+      }
+      await loadResource();
+    } catch {
+      setActionFeedback({ type: 'error', message: 'Network error while uploading files.' });
+    } finally {
+      setAddingFiles(false);
+      if (addFileInputRef.current) addFileInputRef.current.value = '';
     }
   };
 
@@ -172,6 +257,7 @@ export function ResourceDetailView({
     if (!resource) return;
     setEditTitle(resource.title);
     setEditDesc(resource.description || '');
+    setEditAllowFuture(resource.enrollmentScopeMode === 'dynamic_all');
     const dlMap: Record<string, boolean> = {};
     for (const a of resource.attachments) {
       dlMap[a.id] = Boolean(a.allowDownload);
@@ -192,18 +278,19 @@ export function ResourceDetailView({
     setSaving(true);
     setEditFeedback(null);
     try {
+      const remaining = resource.attachments.filter((a) => !removeAttIds.includes(a.id));
       const res = await fetch(`/api/resources/${resource.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: editTitle.trim(),
           description: editDesc.trim() || null,
-          allowDownload: resource.attachments
-            .filter((a) => !removeAttIds.includes(a.id))
-            .some((a) => Boolean(editAttDownloads[a.id])),
-          attachmentUpdates: resource.attachments
-            .filter((a) => !removeAttIds.includes(a.id))
-            .map((a) => ({ id: a.id, allowDownload: Boolean(editAttDownloads[a.id]) })),
+          enrollmentScopeMode: editAllowFuture ? 'dynamic_all' : 'snapshot_current',
+          allowDownload: remaining.some((a) => Boolean(editAttDownloads[a.id])),
+          attachmentUpdates: remaining.map((a) => ({
+            id: a.id,
+            allowDownload: Boolean(editAttDownloads[a.id]),
+          })),
           removeAttachmentIds: removeAttIds,
         }),
       });
@@ -262,7 +349,29 @@ export function ResourceDetailView({
         </Link>
 
         {isStaff && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={addFileInputRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(e) => void handleAddFiles(e.target.files)}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={addingFiles}
+              onClick={() => addFileInputRef.current?.click()}
+              className="rounded-full px-3.5 text-xs font-semibold"
+            >
+              {addingFiles ? (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <CloudUpload className="mr-1.5 h-3.5 w-3.5" />
+              )}
+              {addingFiles ? 'Uploading...' : 'Add Files'}
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -296,20 +405,24 @@ export function ResourceDetailView({
         )}
       </div>
 
-      {/* Minimal Header (no outer card clutter) */}
+      {/* Minimal Header */}
       <div className="space-y-1.5 px-1">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="course">{resource.courseName}</Badge>
+          {resource.batchNames &&
+            resource.batchNames.map((bn) => (
+              <Badge key={bn} variant="secondary">
+                {bn}
+              </Badge>
+            ))}
           {isStaff && (
-            <Badge
-              variant={
-                resource.enrollmentScopeMode === 'snapshot_current' ? 'warning' : 'success'
-              }
-            >
-              {resource.enrollmentScopeMode === 'snapshot_current'
-                ? 'Current students'
-                : 'Current & future'}
-            </Badge>
+            <label className="ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--tp-surface-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--tp-ink-muted)]">
+              <span>Future students</span>
+              <Switch
+                checked={resource.enrollmentScopeMode === 'dynamic_all'}
+                onCheckedChange={(v) => void handleToggleFutureScope(v)}
+              />
+            </label>
           )}
         </div>
         <div className="flex items-center gap-2.5 pt-1">
@@ -334,13 +447,10 @@ export function ResourceDetailView({
         )}
       </div>
 
+      {actionFeedback && <InlineFeedback status={actionFeedback} />}
+
       {/* Attachments: direct feature if single, clean grid if multiple */}
-      <div
-        className={cn(
-          'grid gap-4',
-          isSingle ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
-        )}
-      >
+      <div className={cn('grid gap-4', isSingle ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2')}>
         {resource.attachments.map((att) => {
           const url = att.viewUrl || att.externalUrl;
           const canFullView =
@@ -349,12 +459,11 @@ export function ResourceDetailView({
 
           return (
             <div key={att.id} className="group space-y-2.5">
-              {/* Media Surface */}
               <div className="relative overflow-hidden rounded-3xl bg-[var(--tp-surface)] shadow-[var(--tp-shadow-card)]">
                 {att.mediaType === 'image' && url ? (
                   <button
                     type="button"
-                    onClick={() => openFullScreen(att)}
+                    onClick={() => setFullScreenAtt(att)}
                     className="block w-full cursor-zoom-in bg-[var(--tp-surface-subtle)]/30 text-center"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -375,10 +484,7 @@ export function ResourceDetailView({
                   <video
                     controls
                     src={url}
-                    className={cn(
-                      'w-full bg-black',
-                      isSingle ? 'max-h-[70vh]' : 'max-h-[340px]'
-                    )}
+                    className={cn('w-full bg-black', isSingle ? 'max-h-[70vh]' : 'max-h-[340px]')}
                   />
                 ) : att.mediaType === 'pdf' && url ? (
                   <iframe
@@ -403,7 +509,7 @@ export function ResourceDetailView({
                 {canFullView && (
                   <button
                     type="button"
-                    onClick={() => openFullScreen(att)}
+                    onClick={() => setFullScreenAtt(att)}
                     aria-label="Open full size"
                     className="absolute right-3 top-3 rounded-full bg-black/55 p-2 text-white backdrop-blur-md transition-opacity hover:bg-black/75 sm:opacity-0 sm:group-hover:opacity-100"
                   >
@@ -412,7 +518,6 @@ export function ResourceDetailView({
                 )}
               </div>
 
-              {/* Minimal Action Row below file */}
               <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                 {!isSingle ? (
                   <span className="min-w-0 truncate text-xs font-medium text-[var(--tp-ink-muted)]">
@@ -425,7 +530,7 @@ export function ResourceDetailView({
                 <div className="flex flex-wrap items-center gap-2">
                   {isStaff && !att.externalUrl && (
                     <label className="flex cursor-pointer items-center gap-1.5 text-xs text-[var(--tp-ink-muted)]">
-                      <span>Download</span>
+                      <span>Student download</span>
                       <Switch
                         checked={Boolean(att.allowDownload)}
                         onCheckedChange={(v) => void handleToggleDownload(att, v)}
@@ -481,6 +586,12 @@ export function ResourceDetailView({
                 onChange={(e) => setEditDesc(e.target.value)}
                 placeholder="Optional notes..."
               />
+            </div>
+            <div className="flex items-center justify-between rounded-2xl bg-[var(--tp-surface-subtle)] px-4 py-3">
+              <span className="text-xs font-semibold text-[var(--tp-ink)]">
+                Also give access to future students
+              </span>
+              <Switch checked={editAllowFuture} onCheckedChange={setEditAllowFuture} />
             </div>
             {resource.attachments.filter((a) => !removeAttIds.includes(a.id)).length > 0 && (
               <div className="space-y-2">
@@ -546,104 +657,12 @@ export function ResourceDetailView({
         </DialogContent>
       </Dialog>
 
-      {/* Same-tab Full-Size Viewer Overlay with Info button & Scroll Zoom */}
+      {/* Same-tab Full-Size Viewer (Ctrl+Scroll, pinch zoom, pointer-centered, drag pan, 1x–16x) */}
       {fullScreenAtt && (fullScreenAtt.viewUrl || fullScreenAtt.externalUrl) && (
-        <div
-          className="fixed inset-0 z-50 flex flex-col bg-slate-950/95 backdrop-blur-md"
-          onWheel={(e) => {
-            if (fullScreenAtt.mediaType !== 'image') return;
-            e.preventDefault();
-            setZoom((z) => {
-              const next = z + (e.deltaY < 0 ? 0.2 : -0.2);
-              return Math.min(4, Math.max(1, Number(next.toFixed(2))));
-            });
-          }}
-        >
-          <div className="flex items-center justify-end gap-2 px-4 py-3 text-white sm:px-6">
-            {fullScreenAtt.mediaType === 'image' && zoom > 1 && (
-              <button
-                type="button"
-                onClick={() => setZoom(1)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
-              >
-                <RotateCcw className="h-3.5 w-3.5" /> {Math.round(zoom * 100)}%
-              </button>
-            )}
-            {fullScreenAtt.downloadUrl && (
-              <a href={fullScreenAtt.downloadUrl} download={fullScreenAtt.fileName}>
-                <button
-                  type="button"
-                  aria-label="Download"
-                  className="rounded-full bg-white/10 p-2 text-white transition-colors hover:bg-white/20"
-                >
-                  <Download className="h-4 w-4" />
-                </button>
-              </a>
-            )}
-            <button
-              type="button"
-              onClick={() => setShowInfo((v) => !v)}
-              aria-label="File info"
-              className={cn(
-                'rounded-full p-2 text-white transition-colors',
-                showInfo ? 'bg-white/25' : 'bg-white/10 hover:bg-white/20'
-              )}
-            >
-              <Info className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setFullScreenAtt(null)}
-              aria-label="Close full size view"
-              className="rounded-full bg-white/10 p-2 text-white transition-colors hover:bg-white/20"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-
-          {showInfo && (
-            <div className="mx-auto mb-2 max-w-md rounded-2xl bg-white/10 px-4 py-2.5 text-center text-xs text-white/90 backdrop-blur-md">
-              <p className="font-semibold">{fullScreenAtt.fileName}</p>
-              <p className="mt-0.5 text-white/70">
-                {fullScreenAtt.mediaType.replace('_', ' ')}
-                {formatBytes(fullScreenAtt.fileSizeBytes)
-                  ? ` • ${formatBytes(fullScreenAtt.fileSizeBytes)}`
-                  : ''}
-              </p>
-            </div>
-          )}
-
-          <div className="flex flex-1 items-center justify-center overflow-auto p-4">
-            {fullScreenAtt.mediaType === 'image' && (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={fullScreenAtt.viewUrl || fullScreenAtt.externalUrl || ''}
-                alt={fullScreenAtt.fileName}
-                onClick={() => setZoom((z) => (z > 1 ? 1 : 2))}
-                style={{ transform: `scale(${zoom})` }}
-                className={cn(
-                  'max-h-full max-w-full rounded-xl object-contain transition-transform duration-150',
-                  zoom > 1 ? 'cursor-zoom-out' : 'cursor-zoom-in'
-                )}
-              />
-            )}
-            {fullScreenAtt.mediaType === 'video' && (
-              <video
-                controls
-                autoPlay
-                src={fullScreenAtt.viewUrl || fullScreenAtt.externalUrl || ''}
-                className="max-h-full max-w-full rounded-xl bg-black"
-              />
-            )}
-            {fullScreenAtt.mediaType === 'pdf' && (
-              <iframe
-                src={fullScreenAtt.viewUrl || fullScreenAtt.externalUrl || ''}
-                title={fullScreenAtt.fileName}
-                className="h-full w-full rounded-xl bg-white"
-              />
-            )}
-          </div>
-        </div>
+        <MediaFullscreenViewer
+          attachment={fullScreenAtt}
+          onClose={() => setFullScreenAtt(null)}
+        />
       )}
     </div>
   );

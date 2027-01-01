@@ -22,6 +22,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { compressImagePreservingResolution } from '@/lib/storage/compress-image';
 import { cn } from '@/lib/utils';
 
 export interface ResourceCourseOption {
@@ -338,13 +339,18 @@ export function PublishResourceForm({
         const item = files[i];
         setUploadStatus(`Uploading ${i + 1} of ${files.length}...`);
 
+        const uploadFile =
+          item.mediaType === 'image'
+            ? await compressImagePreservingResolution(item.file)
+            : item.file;
+
         const pre = await fetch('/api/resources/presign', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            fileName: item.file.name,
-            contentType: item.file.type || 'application/octet-stream',
-            fileSizeBytes: item.file.size,
+            fileName: uploadFile.name,
+            contentType: uploadFile.type || 'application/octet-stream',
+            fileSizeBytes: uploadFile.size,
             folder: 'resources',
           }),
         });
@@ -360,8 +366,8 @@ export function PublishResourceForm({
 
         const put = await fetch(preData.uploadUrl, {
           method: 'PUT',
-          headers: { 'Content-Type': item.file.type || 'application/octet-stream' },
-          body: item.file,
+          headers: { 'Content-Type': uploadFile.type || 'application/octet-stream' },
+          body: uploadFile,
         });
         if (!put.ok) {
           setFeedback({
@@ -373,9 +379,9 @@ export function PublishResourceForm({
 
         attachments.push({
           mediaType: item.mediaType,
-          fileName: item.file.name,
-          mimeType: item.file.type || 'application/octet-stream',
-          fileSizeBytes: item.file.size,
+          fileName: uploadFile.name,
+          mimeType: uploadFile.type || 'application/octet-stream',
+          fileSizeBytes: uploadFile.size,
           r2Key: preData.key,
           allowDownload: item.allowDownload,
         });

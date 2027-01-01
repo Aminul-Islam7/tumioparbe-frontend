@@ -10,13 +10,11 @@ import {
   FileImage,
   FileText,
   FileVideo,
-  Info,
   Maximize2,
-  RotateCcw,
-  X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { RelativeTime } from '@/components/shared/relative-time';
+import { MediaFullscreenViewer } from '@/components/shared/image-zoom-viewer';
 import { cn } from '@/lib/utils';
 
 export interface ResourceCardAttachment {
@@ -52,13 +50,6 @@ function getFormatIcon(mediaType?: string) {
   return FileIcon;
 }
 
-function formatBytes(bytes: number | null): string | null {
-  if (!bytes || bytes <= 0) return null;
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 export function ResourceCard({
   resource,
   locale = 'en',
@@ -71,8 +62,6 @@ export function ResourceCard({
   actions?: React.ReactNode;
 }) {
   const [viewerAtt, setViewerAtt] = useState<ResourceCardAttachment | null>(null);
-  const [showInfo, setShowInfo] = useState(false);
-  const [zoom, setZoom] = useState(1);
 
   const isSingle = resource.attachments.length === 1;
   const singleAtt = isSingle ? resource.attachments[0] : null;
@@ -86,8 +75,6 @@ export function ResourceCard({
 
   const openViewer = (att: ResourceCardAttachment) => {
     setViewerAtt(att);
-    setShowInfo(false);
-    setZoom(1);
   };
 
   return (
@@ -287,104 +274,12 @@ export function ResourceCard({
         )}
       </div>
 
-      {/* Same-tab Full-Size Preview Viewer (with info toggle & scroll zoom) */}
+      {/* Same-tab Full-Size Preview Viewer (Ctrl+Scroll, pinch zoom, drag pan, info toggle) */}
       {viewerAtt && (viewerAtt.viewUrl || viewerAtt.externalUrl) && (
-        <div
-          className="fixed inset-0 z-50 flex flex-col bg-slate-950/95 backdrop-blur-md"
-          onWheel={(e) => {
-            if (viewerAtt.mediaType !== 'image') return;
-            e.preventDefault();
-            setZoom((z) => {
-              const next = z + (e.deltaY < 0 ? 0.2 : -0.2);
-              return Math.min(4, Math.max(1, Number(next.toFixed(2))));
-            });
-          }}
-        >
-          <div className="flex items-center justify-end gap-2 px-4 py-3 text-white sm:px-6">
-            {viewerAtt.mediaType === 'image' && zoom > 1 && (
-              <button
-                type="button"
-                onClick={() => setZoom(1)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
-              >
-                <RotateCcw className="h-3.5 w-3.5" /> {Math.round(zoom * 100)}%
-              </button>
-            )}
-            {viewerAtt.downloadUrl && (
-              <a href={viewerAtt.downloadUrl} download={viewerAtt.fileName}>
-                <button
-                  type="button"
-                  aria-label="Download"
-                  className="rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
-                >
-                  <Download className="h-4 w-4" />
-                </button>
-              </a>
-            )}
-            <button
-              type="button"
-              onClick={() => setShowInfo((v) => !v)}
-              aria-label="File info"
-              className={cn(
-                'rounded-full p-2 text-white',
-                showInfo ? 'bg-white/25' : 'bg-white/10 hover:bg-white/20'
-              )}
-            >
-              <Info className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewerAtt(null)}
-              aria-label="Close"
-              className="rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-
-          {showInfo && (
-            <div className="mx-auto mb-2 max-w-md rounded-2xl bg-white/10 px-4 py-2.5 text-center text-xs text-white/90 backdrop-blur-md">
-              <p className="font-semibold">{viewerAtt.fileName}</p>
-              <p className="mt-0.5 text-white/70">
-                {viewerAtt.mediaType.replace('_', ' ')}
-                {formatBytes(viewerAtt.fileSizeBytes)
-                  ? ` • ${formatBytes(viewerAtt.fileSizeBytes)}`
-                  : ''}
-              </p>
-            </div>
-          )}
-
-          <div className="flex flex-1 items-center justify-center overflow-auto p-4">
-            {viewerAtt.mediaType === 'image' && (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={viewerAtt.viewUrl || viewerAtt.externalUrl || ''}
-                alt={viewerAtt.fileName}
-                onClick={() => setZoom((z) => (z > 1 ? 1 : 2))}
-                style={{ transform: `scale(${zoom})` }}
-                className={cn(
-                  'max-h-full max-w-full rounded-xl object-contain transition-transform duration-150',
-                  zoom > 1 ? 'cursor-zoom-out' : 'cursor-zoom-in'
-                )}
-              />
-            )}
-            {viewerAtt.mediaType === 'video' && (
-              <video
-                controls
-                autoPlay
-                src={viewerAtt.viewUrl || viewerAtt.externalUrl || ''}
-                className="max-h-full max-w-full rounded-xl bg-black"
-              />
-            )}
-            {viewerAtt.mediaType === 'pdf' && (
-              <iframe
-                src={viewerAtt.viewUrl || viewerAtt.externalUrl || ''}
-                title={viewerAtt.fileName}
-                className="h-full w-full rounded-xl bg-white"
-              />
-            )}
-          </div>
-        </div>
+        <MediaFullscreenViewer
+          attachment={viewerAtt}
+          onClose={() => setViewerAtt(null)}
+        />
       )}
     </>
   );

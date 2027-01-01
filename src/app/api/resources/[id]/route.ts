@@ -3,6 +3,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import {
+  batches,
   courses,
   enrollments,
   resourceAttachments,
@@ -22,11 +23,25 @@ const updateResourceSchema = z.object({
   title: z.string().trim().min(2).max(200).optional(),
   description: z.string().trim().max(2000).nullable().optional(),
   allowDownload: z.boolean().optional(),
+  enrollmentScopeMode: z.enum(['dynamic_all', 'snapshot_current']).optional(),
   attachmentUpdates: z
     .array(
       z.object({
         id: z.string().uuid(),
         allowDownload: z.boolean(),
+      })
+    )
+    .optional(),
+  addAttachments: z
+    .array(
+      z.object({
+        mediaType: z.enum(['audio', 'video', 'image', 'pdf', 'file', 'external_link']),
+        fileName: z.string().trim().min(1),
+        mimeType: z.string().optional(),
+        fileSizeBytes: z.number().optional(),
+        r2Key: z.string().optional(),
+        externalUrl: z.string().optional(),
+        allowDownload: z.boolean().optional().default(false),
       })
     )
     .optional(),
@@ -130,6 +145,23 @@ export async function GET(
       }
     }
 
+    const isStaff = user.role === 'admin' || user.role === 'teacher';
+    const batchGrantIds = Array.from(
+      new Set(
+        activeGrants
+          .filter((g) => g.targetType === 'batch' && g.batchId)
+          .map((g) => g.batchId!)
+      )
+    );
+    const batchRows =
+      batchGrantIds.length > 0
+        ? await db
+            .select({ name: batches.name })
+            .from(batches)
+            .where(inArray(batches.id, batchGrantIds))
+        : [];
+    const batchNames = batchRows.map((b) => b.name);
+
     const enrichedAttachments = await Promise.all(
       atts
         .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -138,7 +170,8 @@ export async function GET(
           let downloadUrl: string | null = null;
           if (att.r2Key && isR2Configured()) {
             viewUrl = await createPresignedReadUrl({ key: att.r2Key }).catch(() => null);
-            if (att.allowDownload || row.resource.allowDownload) {
+            // Teachers & admins can always download regardless of student toggle
+            if (isStaff || att.allowDownload || row.resource.allowDownload) {
               downloadUrl = await createPresignedReadUrl({
                 key: att.r2Key,
                 downloadFileName: att.fileName,
@@ -158,6 +191,7 @@ export async function GET(
         ...row.resource,
         courseName: row.courseName,
         courseNameBn: row.courseNameBn,
+        batchNames,
         authorName: row.authorName,
         attachments: enrichedAttachments,
         grants: activeGrants,
@@ -242,10 +276,35 @@ export async function PATCH(
       }
     }
 
+    if (data.addAttachments && data.addAttachments.length > 0) {
+      const currentAtts = await db
+        .select({ sortOrder: resourceAttachments.sortOrder })
+        .from(resourceAttachments)
+        .where(eq(resourceAttachments.resourceId, id));
+      const baseOrder = currentAtts.reduce((max, a) => Math.max(max, a.sortOrder), -1) + 1;
+
+      await db.insert(resourceAttachments).values(
+        data.addAttachments.map((a, idx) => ({
+          resourceId: id,
+          mediaType: a.mediaType,
+          fileName: a.fileName,
+          mimeType: a.mimeType || null,
+          fileSizeBytes: a.fileSizeBytes ?? null,
+          r2Key: a.r2Key || null,
+          externalUrl: a.externalUrl || null,
+          allowDownload: Boolean(a.allowDownload),
+          sortOrder: baseOrder + idx,
+        }))
+      );
+    }
+
     const updateValues: Partial<typeof resources.$inferInsert> = {};
     if (data.title !== undefined) updateValues.title = data.title;
     if (data.description !== undefined) updateValues.description = data.description || null;
     if (data.allowDownload !== undefined) updateValues.allowDownload = data.allowDownload;
+    if (data.enrollmentScopeMode !== undefined) {
+      updateValues.enrollmentScopeMode = data.enrollmentScopeMode;
+    }
 
     if (Object.keys(updateValues).length > 0) {
       await db.update(resources).set(updateValues).where(eq(resources.id, id));
