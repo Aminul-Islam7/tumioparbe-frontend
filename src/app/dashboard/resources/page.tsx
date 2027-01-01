@@ -1,55 +1,16 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import {
-  File as FileIcon,
-  FileAudio,
-  FileImage,
-  FileText,
-  FileVideo,
-  FolderOpen,
-  Search,
-} from 'lucide-react';
+import { FolderOpen, Search } from 'lucide-react';
 import { useI18n } from '@/i18n/provider';
-import { RelativeTime } from '@/components/shared/relative-time';
-import { Badge } from '@/components/ui/badge';
+import { ResourceCard, type ResourceCardItem } from '@/components/shared/resource-card';
 import { CustomSelect } from '@/components/ui/custom-select';
 import { Input } from '@/components/ui/input';
 import { CardSkeleton } from '@/components/ui/skeleton';
 
-interface ResourceAttachment {
-  id: string;
-  mediaType: string;
-  fileName: string;
-  fileSizeBytes: number | null;
-  externalUrl: string | null;
-  allowDownload: boolean;
-}
-
-interface DashboardResource {
-  id: string;
-  courseId: string;
-  courseName: string;
-  courseNameBn: string | null;
-  title: string;
-  description: string | null;
-  allowDownload: boolean;
-  publishedAt: string;
-  attachments: ResourceAttachment[];
-}
-
-function getIcon(mediaType: string) {
-  if (mediaType === 'audio') return FileAudio;
-  if (mediaType === 'video') return FileVideo;
-  if (mediaType === 'image') return FileImage;
-  if (mediaType === 'pdf') return FileText;
-  return FileIcon;
-}
-
 export default function DashboardResourcesPage() {
   const { locale } = useI18n();
-  const [resources, setResources] = useState<DashboardResource[]>([]);
+  const [resources, setResources] = useState<ResourceCardItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [courseFilter, setCourseFilter] = useState('all');
@@ -64,7 +25,10 @@ export default function DashboardResourcesPage() {
   const courseOptions = useMemo(() => {
     const map = new Map<string, string>();
     for (const r of resources) {
-      map.set(r.courseId, locale === 'bn' && r.courseNameBn ? r.courseNameBn : r.courseName);
+      map.set(
+        r.courseId,
+        locale === 'bn' && r.courseNameBn ? r.courseNameBn : r.courseName || 'Course'
+      );
     }
     return [
       { value: 'all', label: locale === 'bn' ? 'সব কোর্স' : 'All Courses' },
@@ -79,9 +43,10 @@ export default function DashboardResourcesPage() {
       if (!q) return true;
       return (
         r.title.toLowerCase().includes(q) ||
-        r.courseName.toLowerCase().includes(q) ||
-        (r.description && r.description.toLowerCase().includes(q)) ||
-        r.attachments.some((a) => a.fileName.toLowerCase().includes(q))
+        (r.courseName && r.courseName.toLowerCase().includes(q)) ||
+        (r.authorName && r.authorName.toLowerCase().includes(q)) ||
+        (r.batchNames && r.batchNames.some((b) => b.toLowerCase().includes(q))) ||
+        (r.description && r.description.toLowerCase().includes(q))
       );
     });
   }, [resources, query, courseFilter]);
@@ -133,52 +98,9 @@ export default function DashboardResourcesPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {filtered.map((r) => (
-            <Link
-              key={r.id}
-              href={`/resources/${r.id}`}
-              className="tp-surface-card group flex flex-col gap-3 rounded-3xl p-5 transition-shadow hover:shadow-md"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="course">
-                      {locale === 'bn' && r.courseNameBn ? r.courseNameBn : r.courseName}
-                    </Badge>
-                    <RelativeTime
-                      date={r.publishedAt}
-                      className="text-[11px] text-[var(--tp-ink-muted)]"
-                    />
-                  </div>
-                  <h3 className="mt-2 text-base font-extrabold text-[var(--tp-ink)] group-hover:text-[var(--tp-resource-accent)]">
-                    {r.title}
-                  </h3>
-                  {r.description && (
-                    <p className="mt-1 line-clamp-2 text-xs text-[var(--tp-ink-muted)]">
-                      {r.description}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {r.attachments.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {r.attachments.map((att) => {
-                    const Icon = getIcon(att.mediaType);
-                    return (
-                      <span
-                        key={att.id}
-                        className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-[var(--tp-surface-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--tp-ink)]"
-                      >
-                        <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--tp-resource-accent)]" />
-                        <span className="truncate">{att.fileName}</span>
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
-            </Link>
+            <ResourceCard key={r.id} resource={r} locale={locale} />
           ))}
         </div>
       )}

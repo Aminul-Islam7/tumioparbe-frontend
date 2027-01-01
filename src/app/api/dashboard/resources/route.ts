@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import {
+  batches,
   courses,
   enrollments,
   resourceAttachments,
@@ -9,9 +10,11 @@ import {
   resourceStudentSnapshots,
   resources,
   students,
+  users,
 } from '@/db/schema';
 import { requireUser } from '@/lib/auth/rbac';
 import { getEnrollmentAccessState } from '@/lib/payments/pricing';
+import { createPresignedReadUrl, isR2Configured } from '@/lib/storage/r2';
 
 export async function GET() {
   const guard = await requireUser();
@@ -42,11 +45,6 @@ export async function GET() {
   const batchIds = Array.from(new Set(activeEnrs.map((r) => r.enrollment.batchId)));
   const activeStudentIds = Array.from(new Set(activeEnrs.map((r) => r.enrollment.studentId)));
 
-  const grantFilters = [];
-  if (courseIds.length > 0) grantFilters.push(inArray(resourceGrants.courseId, courseIds));
-  if (batchIds.length > 0) grantFilters.push(inArray(resourceGrants.batchId, batchIds));
-  grantFilters.push(inArray(resourceGrants.studentId, studentIds));
-
   const allGrants = await db
     .select()
     .from(resourceGrants)
@@ -75,17 +73,19 @@ export async function GET() {
     return NextResponse.json({ resources: [] });
   }
 
-  const [resourceRows, attachments, snapshots] = await Promise.all([
+  const [resourceRows, attachments, snapshots, allBatches] = await Promise.all([
     db
       .select({
         resource: resources,
         courseName: courses.name,
         courseNameBn: courses.nameBn,
+        authorName: users.name,
       })
       .from(resources)
       .innerJoin(courses, eq(resources.courseId, courses.id))
+      .leftJoin(users, eq(resources.createdByUserId, users.id))
       .where(inArray(resources.id, candidateResourceIds))
-      .orderBy(desc(resources.publishedAt)),
+      .orderBy(asc(resources.publishedAt)),
     db
       .select()
       .from(resourceAttachments)
@@ -94,40 +94,80 @@ export async function GET() {
       .select()
       .from(resourceStudentSnapshots)
       .where(inArray(resourceStudentSnapshots.resourceId, candidateResourceIds)),
+    db.select({ id: batches.id, name: batches.name }).from(batches),
   ]);
 
-  const result = resourceRows
-    .filter(({ resource }) => {
-      if (resource.enrollmentScopeMode !== 'snapshot_current') return true;
-      const snapIds = new Set(
-        snapshots.filter((s) => s.resourceId === resource.id).map((s) => s.studentId)
+  const batchMap = new Map(allBatches.map((b) => [b.id, b.name]));
+  const r2Ready = isR2Configured();
+
+  const visibleRows = resourceRows.filter(({ resource }) => {
+    if (resource.enrollmentScopeMode !== 'snapshot_current') return true;
+    const snapIds = new Set(
+      snapshots.filter((s) => s.resourceId === resource.id).map((s) => s.studentId)
+    );
+    return (
+      studentIds.some((sid) => snapIds.has(sid)) ||
+      activeStudentIds.some((sid) => snapIds.has(sid))
+    );
+  });
+
+  const result = await Promise.all(
+    visibleRows.map(async ({ resource, courseName, courseNameBn, authorName }) => {
+      const rGrants = allGrants.filter((g) => g.resourceId === resource.id);
+      const batchNames = Array.from(
+        new Set(
+          rGrants
+            .filter((g) => g.targetType === 'batch' && g.batchId && batchMap.has(g.batchId))
+            .map((g) => batchMap.get(g.batchId!)!)
+        )
       );
-      return (
-        studentIds.some((sid) => snapIds.has(sid)) ||
-        activeStudentIds.some((sid) => snapIds.has(sid))
+
+      const enrichedAtts = await Promise.all(
+        attachments
+          .filter((a) => a.resourceId === resource.id)
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+          .map(async (a) => {
+            const allowDl = a.allowDownload || resource.allowDownload;
+            let viewUrl: string | null = a.externalUrl || null;
+            let downloadUrl: string | null = null;
+            if (a.r2Key && r2Ready) {
+              viewUrl = await createPresignedReadUrl({ key: a.r2Key }).catch(() => null);
+              if (allowDl) {
+                downloadUrl = await createPresignedReadUrl({
+                  key: a.r2Key,
+                  downloadFileName: a.fileName,
+                }).catch(() => null);
+              }
+            }
+            return {
+              id: a.id,
+              mediaType: a.mediaType,
+              fileName: a.fileName,
+              fileSizeBytes: a.fileSizeBytes,
+              externalUrl: a.externalUrl,
+              allowDownload: allowDl,
+              viewUrl,
+              downloadUrl,
+            };
+          })
       );
+
+      return {
+        id: resource.id,
+        courseId: resource.courseId,
+        courseName,
+        courseNameBn,
+        batchNames,
+        authorName,
+        title: resource.title,
+        description: resource.description,
+        allowDownload: resource.allowDownload,
+        enrollmentScopeMode: resource.enrollmentScopeMode,
+        publishedAt: resource.publishedAt,
+        attachments: enrichedAtts,
+      };
     })
-    .map(({ resource, courseName, courseNameBn }) => ({
-      id: resource.id,
-      courseId: resource.courseId,
-      courseName,
-      courseNameBn,
-      title: resource.title,
-      description: resource.description,
-      allowDownload: resource.allowDownload,
-      publishedAt: resource.publishedAt,
-      attachments: attachments
-        .filter((a) => a.resourceId === resource.id)
-        .sort((a, b) => a.sortOrder - b.sortOrder)
-        .map((a) => ({
-          id: a.id,
-          mediaType: a.mediaType,
-          fileName: a.fileName,
-          fileSizeBytes: a.fileSizeBytes,
-          externalUrl: a.externalUrl,
-          allowDownload: a.allowDownload || resource.allowDownload,
-        })),
-    }));
+  );
 
   return NextResponse.json({ resources: result });
 }

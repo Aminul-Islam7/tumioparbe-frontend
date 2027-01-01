@@ -14,7 +14,7 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://tumioparbe.com';
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
   title: {
-    default: 'Tumio Parbe',
+    default: 'Tumio Parbe — Kids & Teens Performing Arts',
     template: '%s | Tumio Parbe',
   },
   description:

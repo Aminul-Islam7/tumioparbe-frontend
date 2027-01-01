@@ -296,13 +296,14 @@ export async function DELETE(
       .from(resourceAttachments)
       .where(eq(resourceAttachments.resourceId, id));
 
-    for (const a of atts) {
-      if (a.r2Key) {
-        await deleteR2Object(a.r2Key).catch((err) => {
-          console.error('[R2] Failed to delete resource object:', a.r2Key, err);
-        });
-      }
-    }
+    const r2Keys = atts.map((a) => a.r2Key).filter((k): k is string => Boolean(k));
+    await Promise.all(
+      r2Keys.map((key) =>
+        deleteR2Object(key).catch((err) => {
+          console.error('[R2] Failed to delete resource object:', key, err);
+        })
+      )
+    );
 
     await db.delete(resources).where(eq(resources.id, id));
     return NextResponse.json({ success: true });

@@ -1,11 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import { Loader2, FolderOpen, Plus, Search, Trash2, UserPlus } from 'lucide-react';
+import { FolderOpen, Loader2, Plus, Search, Trash2, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
-import { RelativeTime } from '@/components/shared/relative-time';
-import { Badge } from '@/components/ui/badge';
+import { ResourceCard, type ResourceCardItem } from '@/components/shared/resource-card';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CustomSelect } from '@/components/ui/custom-select';
@@ -23,27 +21,9 @@ import {
   type ResourceCourseOption,
 } from '@/components/shared/publish-resource-form';
 
-interface ResourceRow {
-  id: string;
-  courseId: string;
-  title: string;
-  description: string | null;
-  allowDownload: boolean;
-  enrollmentScopeMode: 'dynamic_all' | 'snapshot_current';
-  publishedAt: string;
-  attachments: Array<{ id: string; mediaType: string; fileName: string }>;
-  grants: Array<{
-    id: string;
-    targetType: string;
-    courseId: string | null;
-    batchId: string | null;
-    studentId: string | null;
-  }>;
-}
-
 export default function AdminResourcesPage() {
   const [courses, setCourses] = useState<ResourceCourseOption[]>([]);
-  const [resources, setResources] = useState<ResourceRow[]>([]);
+  const [resources, setResources] = useState<ResourceCardItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [publishOpen, setPublishOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -51,8 +31,8 @@ export default function AdminResourcesPage() {
   const [query, setQuery] = useState('');
   const [courseFilter, setCourseFilter] = useState('all');
   const [scopeFilter, setScopeFilter] = useState('all');
-  const [sortBy, setSortBy] = useState('newest');
-  const [deleteTarget, setDeleteTarget] = useState<ResourceRow | null>(null);
+  const [sortBy, setSortBy] = useState('oldest');
+  const [deleteTarget, setDeleteTarget] = useState<ResourceCardItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -79,11 +59,6 @@ export default function AdminResourcesPage() {
     void load();
   }, [load]);
 
-  const courseMap = useMemo(
-    () => new Map(courses.map((c) => [c.id, c.name])),
-    [courses]
-  );
-
   const courseOptions = useMemo(
     () => [
       { value: 'all', label: 'All Courses' },
@@ -98,25 +73,25 @@ export default function AdminResourcesPage() {
       if (courseFilter !== 'all' && r.courseId !== courseFilter) return false;
       if (scopeFilter !== 'all' && r.enrollmentScopeMode !== scopeFilter) return false;
       if (!q) return true;
-      const cName = courseMap.get(r.courseId) || '';
       return (
         r.title.toLowerCase().includes(q) ||
-        cName.toLowerCase().includes(q) ||
-        (r.description && r.description.toLowerCase().includes(q)) ||
-        r.attachments.some((a) => a.fileName.toLowerCase().includes(q))
+        (r.courseName && r.courseName.toLowerCase().includes(q)) ||
+        (r.authorName && r.authorName.toLowerCase().includes(q)) ||
+        (r.batchNames && r.batchNames.some((b) => b.toLowerCase().includes(q))) ||
+        (r.description && r.description.toLowerCase().includes(q))
       );
     });
 
     return [...list].sort((a, b) => {
-      if (sortBy === 'oldest') {
-        return new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime();
+      if (sortBy === 'newest') {
+        return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
       }
       if (sortBy === 'title') {
         return a.title.localeCompare(b.title);
       }
-      return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
+      return new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime();
     });
-  }, [resources, query, courseFilter, scopeFilter, sortBy, courseMap]);
+  }, [resources, query, courseFilter, scopeFilter, sortBy]);
 
   const syncNewcomers = async (id: string) => {
     const res = await fetch(`/api/resources/${id}/sync-newcomers`, { method: 'POST' });
@@ -158,7 +133,7 @@ export default function AdminResourcesPage() {
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search resources, files, or courses..."
+            placeholder="Search resources, author, course, or batch..."
             className="h-10 rounded-full border-transparent bg-[var(--tp-surface-subtle)] pl-10"
           />
         </div>
@@ -190,21 +165,21 @@ export default function AdminResourcesPage() {
             value={sortBy}
             onChange={setSortBy}
             options={[
-              { value: 'newest', label: 'Newest First' },
               { value: 'oldest', label: 'Oldest First' },
+              { value: 'newest', label: 'Newest First' },
               { value: 'title', label: 'Title (A–Z)' },
             ]}
           />
           <Button
             onClick={() => setPublishOpen(true)}
-            className="h-10 rounded-full bg-[var(--tp-cta)] px-5 font-bold text-white hover:bg-[var(--tp-cta)]/90"
+            className="h-10 rounded-full bg-[var(--tp-cta)] px-5 font-bold text-white hover:bg-[var(--tp-cta-hover)]"
           >
             <Plus className="mr-1.5 h-4 w-4" /> Post Resource
           </Button>
         </div>
       </div>
 
-      {/* Resource List */}
+      {/* Resource Cards with Direct Previews */}
       {filtered.length === 0 ? (
         <div className="tp-surface-card rounded-3xl p-12 text-center">
           <FolderOpen className="mx-auto mb-3 h-10 w-10 text-[var(--tp-ink-muted)]/60" />
@@ -214,63 +189,39 @@ export default function AdminResourcesPage() {
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {filtered.map((r) => (
-            <div
+            <ResourceCard
               key={r.id}
-              className="tp-surface-card flex flex-wrap items-center justify-between gap-3 rounded-3xl p-5"
-            >
-              <div className="min-w-0 flex-1">
-                <Link
-                  href={`/resources/${r.id}`}
-                  className="group flex flex-wrap items-center gap-2"
-                >
-                  <FolderOpen className="h-4 w-4 shrink-0 text-[var(--tp-resource-accent)]" />
-                  <span className="truncate font-bold text-[var(--tp-ink)] group-hover:text-[var(--tp-resource-accent)]">
-                    {r.title}
-                  </span>
-                  {courseMap.get(r.courseId) && (
-                    <Badge variant="course">{courseMap.get(r.courseId)}</Badge>
+              resource={r}
+              showScopeBadge
+              actions={
+                <>
+                  {r.enrollmentScopeMode === 'snapshot_current' && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 rounded-full px-3 text-xs"
+                      onClick={() => void syncNewcomers(r.id)}
+                    >
+                      <UserPlus className="mr-1 h-3.5 w-3.5" /> Sync
+                    </Button>
                   )}
-                  <Badge
-                    variant={r.enrollmentScopeMode === 'snapshot_current' ? 'warning' : 'secondary'}
-                  >
-                    {r.enrollmentScopeMode === 'snapshot_current' ? 'Snapshot' : 'Dynamic'}
-                  </Badge>
-                  {r.allowDownload && <Badge variant="secondary">Downloadable</Badge>}
-                </Link>
-                <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[var(--tp-ink-muted)]">
-                  <span>
-                    {r.attachments.length} attachment{r.attachments.length === 1 ? '' : 's'}
-                  </span>
-                  <span>•</span>
-                  <RelativeTime date={r.publishedAt} />
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {r.enrollmentScopeMode === 'snapshot_current' && (
                   <Button
                     size="sm"
-                    variant="outline"
-                    className="rounded-full text-xs"
-                    onClick={() => void syncNewcomers(r.id)}
+                    variant="ghost"
+                    className="h-8 w-8 rounded-full p-0"
+                    onClick={() => {
+                      setDeleteError(null);
+                      setDeleteTarget(r);
+                    }}
+                    aria-label="Delete resource"
                   >
-                    <UserPlus className="mr-1.5 h-3.5 w-3.5" /> Sync Newcomers
+                    <Trash2 className="h-4 w-4 text-red-500" />
                   </Button>
-                )}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setDeleteError(null);
-                    setDeleteTarget(r);
-                  }}
-                  aria-label="Delete resource"
-                >
-                  <Trash2 className="h-4 w-4 text-red-500" />
-                </Button>
-              </div>
-            </div>
+                </>
+              }
+            />
           ))}
         </div>
       )}
