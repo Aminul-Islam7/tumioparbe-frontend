@@ -23,9 +23,10 @@ function ResetPasswordInner() {
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isValid },
   } = useForm<ResetByTokenInput>({
     resolver: zodResolver(resetByTokenSchema),
+    mode: 'onChange',
     defaultValues: { token, newPassword: '' },
   });
 
@@ -93,7 +94,12 @@ function ResetPasswordInner() {
               <Input
                 id="newPassword"
                 type={showPassword ? 'text' : 'password'}
-                className="h-11 rounded-2xl bg-[var(--tp-surface-subtle)] border-transparent pl-4 pr-10 focus-visible:border-[var(--tp-cta)] focus-visible:bg-[var(--tp-surface)]"
+                aria-invalid={Boolean(errors.newPassword)}
+                className={
+                  errors.newPassword
+                    ? 'h-11 rounded-2xl border-red-500 bg-[var(--tp-surface-subtle)] pl-4 pr-10 focus-visible:border-red-500 focus-visible:bg-[var(--tp-surface)]'
+                    : 'h-11 rounded-2xl border-transparent bg-[var(--tp-surface-subtle)] pl-4 pr-10 focus-visible:border-[var(--tp-cta)] focus-visible:bg-[var(--tp-surface)]'
+                }
                 {...register('newPassword')}
               />
               <button
@@ -112,7 +118,7 @@ function ResetPasswordInner() {
             )}
           </div>
 
-          <Button type="submit" size="lg" className="h-12 w-full rounded-full font-bold" disabled={isSubmitting}>
+          <Button type="submit" size="lg" className="h-12 w-full rounded-full font-bold" disabled={isSubmitting || !isValid}>
             {isSubmitting ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (

@@ -49,9 +49,10 @@ function LoginFormInner() {
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isValid },
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
+    mode: 'onChange',
     defaultValues: { phone: '', password: '', forceLogoutOthers: false },
   });
 
@@ -154,6 +155,7 @@ function LoginFormInner() {
               inputMode="tel"
               autoComplete="tel"
               placeholder="01XXXXXXXXX"
+              aria-invalid={Boolean(errors.phone)}
               className="h-12 rounded-2xl bg-[var(--tp-surface-subtle)] border-transparent px-4 text-[15px] focus-visible:border-[var(--tp-cta)] focus-visible:bg-[var(--tp-surface)]"
               {...register('phone')}
             />
@@ -182,6 +184,7 @@ function LoginFormInner() {
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
                 placeholder={t.auth.passwordPlaceholder}
+                aria-invalid={Boolean(errors.password)}
                 className="h-12 rounded-2xl bg-[var(--tp-surface-subtle)] border-transparent pl-4 pr-11 text-[15px] focus-visible:border-[var(--tp-cta)] focus-visible:bg-[var(--tp-surface)]"
                 {...register('password')}
               />
@@ -201,7 +204,7 @@ function LoginFormInner() {
             )}
           </div>
 
-          <Button type="submit" size="lg" className="mt-2 h-12 w-full rounded-full text-[15px] font-bold" disabled={isSubmitting}>
+          <Button type="submit" size="lg" className="mt-2 h-12 w-full rounded-full text-[15px] font-bold" disabled={isSubmitting || !isValid}>
             {isSubmitting ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (

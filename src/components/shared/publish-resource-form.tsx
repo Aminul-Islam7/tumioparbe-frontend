@@ -892,7 +892,13 @@ export function PublishResourceForm({
             <div className="flex items-center justify-end gap-3">
               <Button
                 type="submit"
-                disabled={uploading}
+                disabled={
+                  uploading ||
+                  !courseId ||
+                  (targetType === 'batch' && selectedBatchIds.length === 0) ||
+                  (targetType === 'student' && selectedStudentIds.length === 0) ||
+                  (files.length === 0 && !externalUrl.trim())
+                }
                 className="h-11 rounded-full bg-sky-500 px-7 font-bold text-white shadow-md shadow-sky-500/25 hover:bg-sky-600"
               >
                 {uploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
