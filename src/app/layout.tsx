@@ -9,13 +9,51 @@ import { getCurrentSession } from '@/lib/auth/session';
 import type { AuthUser } from '@/hooks/use-auth';
 import type { Locale } from '@/i18n/types';
 
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://tumioparbe.com';
+
 export const metadata: Metadata = {
-  title: 'তুমিও পারবে | শিশু-কিশোর পারফর্মিং প্ল্যাটফর্ম',
+  metadataBase: new URL(APP_URL),
+  title: {
+    default: 'Tumio Parbe',
+    template: '%s | Tumio Parbe',
+  },
   description:
-    'লাইভ Google Meet ক্লাসরুম, ইন্টারঅ্যাক্টিভ আবৃত্তি অডিও স্টুডিও এবং সহজ bKash সাবস্ক্রিপশন—শিশু-কিশোরদের সৃজনশীল বিকাশের আধুনিক অনলাইন প্ল্যাটফর্ম।',
+    'Live Google Meet classrooms, interactive recitation studio, and easy bKash enrollment for kids & teens.',
+  applicationName: 'Tumio Parbe',
   icons: {
-    icon: '/logo.png',
-    apple: '/logo.png',
+    icon: [{ url: '/logo.png', type: 'image/png' }],
+    shortcut: '/logo.png',
+    apple: [{ url: '/apple-icon.png', type: 'image/png' }],
+  },
+  appleWebApp: {
+    capable: true,
+    title: 'Tumio Parbe',
+    statusBarStyle: 'default',
+  },
+  openGraph: {
+    type: 'website',
+    locale: 'en_US',
+    alternateLocale: ['bn_BD'],
+    url: APP_URL,
+    siteName: 'Tumio Parbe',
+    title: 'Tumio Parbe',
+    description:
+      'Live Google Meet classrooms, interactive recitation studio, and easy bKash enrollment for kids & teens.',
+    images: [
+      {
+        url: '/logo.png',
+        width: 512,
+        height: 512,
+        alt: 'Tumio Parbe',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary',
+    title: 'Tumio Parbe',
+    description:
+      'Live Google Meet classrooms, interactive recitation studio, and easy bKash enrollment for kids & teens.',
+    images: ['/logo.png'],
   },
 };
 

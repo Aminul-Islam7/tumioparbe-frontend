@@ -4,7 +4,7 @@ const PROTECTED_PREFIXES = ['/dashboard', '/teacher', '/admin'];
 const AUTH_PAGES = ['/login', '/register', '/forgot-password'];
 const SESSION_COOKIE_NAME = 'tp_session';
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const sessionToken = request.cookies.get(SESSION_COOKIE_NAME)?.value;
 

@@ -121,6 +121,12 @@ export function PortalShell({
   }, [pathname]);
 
   useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.title = pageTitle ? `${pageTitle} | Tumio Parbe` : 'Tumio Parbe';
+    }
+  }, [pageTitle]);
+
+  useEffect(() => {
     document.body.style.overflow = isMobileSidebarOpen ? 'hidden' : '';
     return () => {
       document.body.style.overflow = '';
