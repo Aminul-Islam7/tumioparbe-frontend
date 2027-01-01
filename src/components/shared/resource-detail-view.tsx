@@ -7,7 +7,6 @@ import {
   Check,
   CloudUpload,
   Copy,
-  Download,
   ExternalLink,
   File as FileIcon,
   FileAudio,
@@ -15,20 +14,19 @@ import {
   FileText,
   FileVideo,
   Loader2,
-  Maximize2,
   Pencil,
   Share2,
   Shield,
-  Trash2,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { InlineFeedback, type FeedbackState } from '@/components/ui/inline-feedback';
 import { Input, Textarea } from '@/components/ui/input';
 import { CardSkeleton } from '@/components/ui/skeleton';
-import { Switch } from '@/components/ui/switch';
+import { FileActionsMenu } from '@/components/shared/file-actions-menu';
 import { MediaFullscreenViewer } from '@/components/shared/image-zoom-viewer';
 import { UpdateAccessDialog } from '@/components/shared/resource-access-dialogs';
 import { RelativeTime } from '@/components/shared/relative-time';
@@ -99,6 +97,8 @@ export function ResourceDetailView({
   const [addingFiles, setAddingFiles] = useState(false);
   const [actionFeedback, setActionFeedback] = useState<FeedbackState | null>(null);
   const [accessOpen, setAccessOpen] = useState(false);
+  const [deleteAttTarget, setDeleteAttTarget] = useState<ResourceDetailAttachment | null>(null);
+  const [deletingAtt, setDeletingAtt] = useState(false);
 
   // Inline title & description editing
   const [editingTitle, setEditingTitle] = useState(false);
@@ -201,17 +201,23 @@ export function ResourceDetailView({
     void loadResource();
   };
 
-  const handleQuickDeleteAttachment = async (attId: string) => {
-    if (!resource) return;
-    const res = await fetch(`/api/resources/${resource.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ removeAttachmentIds: [attId] }),
-    });
-    if (res.ok) {
-      void loadResource();
-    } else {
-      setActionFeedback({ type: 'error', message: 'Could not remove file.' });
+  const handleConfirmDeleteAttachment = async () => {
+    if (!resource || !deleteAttTarget) return;
+    setDeletingAtt(true);
+    try {
+      const res = await fetch(`/api/resources/${resource.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ removeAttachmentIds: [deleteAttTarget.id] }),
+      });
+      if (res.ok) {
+        setDeleteAttTarget(null);
+        void loadResource();
+      } else {
+        setActionFeedback({ type: 'error', message: 'Could not remove file.' });
+      }
+    } finally {
+      setDeletingAtt(false);
     }
   };
 
@@ -557,31 +563,40 @@ export function ResourceDetailView({
       <div className={cn('grid gap-4', isSingle ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2')}>
         {resource.attachments.map((att) => {
           const url = att.viewUrl || att.externalUrl;
-          const canFullView =
-            Boolean(url) &&
-            (att.mediaType === 'image' || att.mediaType === 'pdf' || att.mediaType === 'video');
 
           return (
-            <div key={att.id} className="group space-y-2.5">
+            <div key={att.id} className="group space-y-2">
               <div className="relative overflow-hidden rounded-3xl bg-[var(--tp-surface)] shadow-[var(--tp-shadow-card)]">
                 {att.mediaType === 'image' && url ? (
-                  <button
-                    type="button"
-                    onClick={() => setFullScreenAtt(att)}
-                    className="block w-full cursor-zoom-in bg-[var(--tp-surface-subtle)]/30 text-center"
+                  <div
+                    className={cn(
+                      'relative overflow-hidden bg-slate-900/10',
+                      isSingle ? 'h-[65vh] max-h-[680px]' : 'h-[320px]'
+                    )}
                   >
+                    {/* Ambient edge-color backdrop */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={url}
-                      alt={att.fileName}
-                      className={cn(
-                        'mx-auto w-full object-contain transition-transform duration-200 group-hover:scale-[1.01]',
-                        isSingle ? 'max-h-[70vh]' : 'max-h-[340px]'
-                      )}
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-70 blur-2xl saturate-150"
                     />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setFullScreenAtt(att)}
+                      className="relative z-10 flex h-full w-full cursor-pointer items-center justify-center"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={url}
+                        alt={att.fileName}
+                        className="max-h-full max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.01]"
+                      />
+                    </button>
+                  </div>
                 ) : att.mediaType === 'audio' && url ? (
-                  <div className="p-5">
+                  <div className="p-5 pr-14">
                     <audio controls src={url} className="w-full" />
                   </div>
                 ) : att.mediaType === 'video' && url ? (
@@ -610,56 +625,25 @@ export function ResourceDetailView({
                   </p>
                 )}
 
-                {canFullView && (
-                  <button
-                    type="button"
-                    onClick={() => setFullScreenAtt(att)}
-                    aria-label="Open full size"
-                    className="absolute right-3 top-3 rounded-full bg-black/55 p-2 text-white backdrop-blur-md transition-opacity hover:bg-black/75 sm:opacity-0 sm:group-hover:opacity-100"
-                  >
-                    <Maximize2 className="h-4 w-4" />
-                  </button>
+                {!att.externalUrl && (
+                  <div className="absolute right-3 top-3 z-20">
+                    <FileActionsMenu
+                      isStaff={isStaff}
+                      fileName={att.fileName}
+                      downloadUrl={att.downloadUrl}
+                      allowDownload={att.allowDownload}
+                      onToggleAllowDownload={(v) => void handleToggleDownload(att, v)}
+                      onDelete={() => setDeleteAttTarget(att)}
+                    />
+                  </div>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                {!isSingle ? (
-                  <span className="min-w-0 truncate text-xs font-medium text-[var(--tp-ink-muted)]">
-                    {att.fileName}
-                  </span>
-                ) : (
-                  <span />
-                )}
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {isStaff && !att.externalUrl && (
-                    <label className="flex cursor-pointer items-center gap-1.5 text-xs text-[var(--tp-ink-muted)]">
-                      <span>Student download</span>
-                      <Switch
-                        checked={Boolean(att.allowDownload)}
-                        onCheckedChange={(v) => void handleToggleDownload(att, v)}
-                      />
-                    </label>
-                  )}
-                  {att.downloadUrl && (
-                    <a href={att.downloadUrl} download={att.fileName}>
-                      <Button size="sm" variant="outline" className="h-8 rounded-full px-3 text-xs">
-                        <Download className="mr-1.5 h-3.5 w-3.5" /> Download
-                      </Button>
-                    </a>
-                  )}
-                  {isStaff && (
-                    <button
-                      type="button"
-                      onClick={() => void handleQuickDeleteAttachment(att.id)}
-                      aria-label="Remove file"
-                      className="rounded-full p-1.5 text-red-500 transition-colors hover:bg-red-500/10"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
-              </div>
+              {!isSingle && (
+                <p className="truncate px-1 text-xs font-medium text-[var(--tp-ink-muted)]">
+                  {att.fileName}
+                </p>
+              )}
             </div>
           );
         })}
@@ -672,6 +656,21 @@ export function ResourceDetailView({
         open={accessOpen}
         onOpenChange={setAccessOpen}
         onUpdated={() => void loadResource()}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteAttTarget)}
+        onOpenChange={(open) => !open && setDeleteAttTarget(null)}
+        title="Delete File"
+        description={
+          <>
+            Remove <strong>{deleteAttTarget?.fileName}</strong> from this resource? This file will
+            be permanently deleted from storage.
+          </>
+        }
+        confirmLabel="Delete File"
+        loading={deletingAtt}
+        onConfirm={handleConfirmDeleteAttachment}
       />
 
       {fullScreenAtt && (fullScreenAtt.viewUrl || fullScreenAtt.externalUrl) && (

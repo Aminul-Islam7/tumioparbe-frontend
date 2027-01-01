@@ -36,6 +36,19 @@ export default function DashboardResourcesPage() {
     ];
   }, [resources, locale]);
 
+  const showCourseBadge = useMemo(() => {
+    const distinctCourses = new Set(resources.map((r) => r.courseId));
+    if (distinctCourses.size > 1) return true;
+    const distinctCourseBatches = new Set(
+      resources.flatMap((r) =>
+        r.batchNames && r.batchNames.length > 0
+          ? r.batchNames.map((b) => `${r.courseId}::${b}`)
+          : [r.courseId]
+      )
+    );
+    return distinctCourseBatches.size > 1;
+  }, [resources]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return resources.filter((r) => {
@@ -100,7 +113,12 @@ export default function DashboardResourcesPage() {
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {filtered.map((r) => (
-            <ResourceCard key={r.id} resource={r} locale={locale} />
+            <ResourceCard
+              key={r.id}
+              resource={r}
+              locale={locale}
+              showCourseBadge={showCourseBadge}
+            />
           ))}
         </div>
       )}

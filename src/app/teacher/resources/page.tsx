@@ -83,6 +83,8 @@ export default function TeacherResourcesPage() {
           <ResourceCard
             key={r.id}
             resource={r}
+            isStaff
+            onChanged={() => void load()}
             actions={
               <>
                 {(r.missingNewcomerCount ?? 0) > 0 && (
